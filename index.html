@@ -2042,12 +2042,16 @@ function doPost(e) {
 
       function getDocFingerprint(d) {
         const { total } = computeDocTotals(d);
+        const itemsSig = Array.isArray(d.items)
+          ? d.items.map(it => `${it.name || ''}:${it.qty || 1}:${it.price || 0}`).join(';')
+          : '';
         return [
           String(d.id || ''),
           String(d.docNo || ''),
           String(d.docType || ''),
           String(d.docStatus || ''),
           String(total),
+          itemsSig,
           String(d.updatedAt || '')
         ].join('|');
       }
@@ -4303,11 +4307,7 @@ function doPost(e) {
         if (list.length) {
           const deletedSet = new Set(deletedDocKeys.map(String));
           const map = new Map();
-          docs.forEach(d => {
-            if (!deletedSet.has(String(d.id)) && !deletedSet.has(String(d.docNo))) {
-              map.set(String(d.id), d);
-            }
-          });
+
           list.forEach(raw => {
             const norm = normalizeIncomingDoc(raw);
             if (norm && !deletedSet.has(String(norm.id)) && !deletedSet.has(String(norm.docNo))) {
@@ -4320,6 +4320,20 @@ function doPost(e) {
               map.set(String(norm.id), norm);
             }
           });
+
+          docs.forEach(localDoc => {
+            const idKey = String(localDoc.id);
+            if (!deletedSet.has(idKey) && !deletedSet.has(String(localDoc.docNo)) && !map.has(idKey)) {
+              const existedInRemote = list.some(r => {
+                const n = normalizeIncomingDoc(r);
+                return n && (String(n.id) === idKey || String(n.docNo) === String(localDoc.docNo));
+              });
+              if (!existedInRemote) {
+                map.set(idKey, localDoc);
+              }
+            }
+          });
+
           docs = Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
         }
         hasInitializedRemotePoll = true;
