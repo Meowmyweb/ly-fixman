@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>LY FIXMAN - ລະບົບຈັດການຮ້ານສ້ອມແປງ</title>
+  <title>LY FIXMAN - ລະບົບຈັດການຮ້ານ ly fixman </title>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <style>
@@ -874,46 +874,6 @@
     .report-page-card.a4-export-sheet .signature-row { font-size: 14px !important; margin-top: 34px !important; }
     .report-page-card.a4-export-sheet .sig-line { height: 64px !important; margin-bottom: 8px !important; }
     .report-page-card.a4-export-sheet .report-sig-sub { font-size: 12px !important; }
-      line-height: 1.25;
-    }
-
-    .report-paper.compact-a4 .report-entry-meta {
-      font-size: 9.5px;
-      line-height: 1.25;
-    }
-
-    .report-paper.compact-a4 .signature-row {
-      margin-top: 10px;
-      font-size: 10.5px;
-    }
-
-    .report-paper.compact-a4 .sig-line {
-      height: 18px;
-    }
-
-    .report-paper.a4-export-sheet {
-      width: 794px !important;
-      max-width: 794px !important;
-      min-height: 1123px !important;
-      display: flex !important;
-      flex-direction: column !important;
-      justify-content: space-between !important;
-      border-radius: 0 !important;
-      box-shadow: none !important;
-      padding: 26px 32px !important;
-    }
-
-    .report-paper.a4-export-sheet .summary-grid {
-      grid-template-columns: repeat(4, 1fr) !important;
-      gap: 8px !important;
-    }
-
-    .report-paper.a4-export-sheet .report-entries-wrap.two-col-a4 {
-      display: grid !important;
-      grid-template-columns: 1fr 1fr !important;
-      column-gap: 18px !important;
-      row-gap: 2px !important;
-    }
 
     .bill-sheet {
       background: #ffffff;
@@ -1220,6 +1180,48 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    .browser-alert-banner {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      width: calc(100% - 24px);
+      max-width: 456px;
+      background: #ffffff;
+      border: 2px solid var(--primary);
+      border-left: 6px solid var(--gold);
+      border-radius: 15px;
+      padding: 11px 14px;
+      z-index: 220;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      box-shadow: 0 12px 30px rgba(15, 45, 32, 0.2);
+    }
+
+    .browser-alert-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    .browser-alert-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .browser-alert-body {
+      font-size: 12px;
+      color: var(--text);
+      margin-top: 3px;
+      line-height: 1.4;
+    }
+
     .empty-state {
       text-align: center;
       padding: 28px 14px;
@@ -1247,7 +1249,7 @@
 
     @media print {
       body { background: #fff !important; margin: 0; padding: 0; }
-      .topbar, .bottom-nav, .toast, .modal-backdrop, #loginScreen, .no-print { display: none !important; }
+      .topbar, .bottom-nav, .toast, .browser-alert-banner, .modal-backdrop, #loginScreen, .no-print { display: none !important; }
       .app-shell { max-width: 100% !important; width: 100% !important; box-shadow: none !important; padding-bottom: 0 !important; background: #fff !important; margin: 0 !important; }
       .view-section { display: none !important; padding: 0 !important; margin: 0 !important; }
       #view-printbill.active, #view-reports.active { display: block !important; }
@@ -1280,6 +1282,13 @@
 </head>
 <body>
   <div id="toast" class="toast"></div>
+  <div id="browserAlertBanner" class="browser-alert-banner" role="alert">
+    <div class="browser-alert-title">
+      <span id="browserAlertTitleText">🔔 ແຈ້ງເຕືອນການບັນທຶກ</span>
+      <button type="button" id="btnCloseAlertBanner" style="border:none;background:none;font-size:14px;cursor:pointer;color:var(--muted);padding:0 2px;">✕</button>
+    </div>
+    <div class="browser-alert-body en-num" id="browserAlertBodyText"></div>
+  </div>
 
   <div class="app-shell">
     <header class="topbar" id="appTopbar" style="display:none;">
@@ -1290,9 +1299,10 @@
           <div class="brand-sub">
             <span class="sync-dot synced" id="syncDot"></span>
             <span id="syncStatusText">ພ້ອມໃຊ້ງານ</span>
-            <button type="button" class="role-badge role-staff" id="btnSwitchRoleBadge" title="ສະຫຼັບບັນຊີ / ອອກຈາກລະບົບ">
+            <button type="button" class="role-badge role-staff" id="btnSwitchRoleBadge" title="ສະຫຼັບບັນຊີ">
               <span id="roleBadgeText">👤 ພະນັກງານ</span>
             </button>
+            <button type="button" class="btn btn-danger btn-sm" id="btnTopLogout" style="padding:2px 8px;font-size:10.5px;border-radius:8px;" title="ອອກຈາກລະບົບ">🚪 ອອກ</button>
           </div>
         </div>
       </div>
@@ -1877,6 +1887,10 @@ function doPost(e) {
 }</div>
           <button type="button" class="btn btn-outline btn-sm btn-block" id="btnCopyGasCode">📋 ຄັດລອກໂຄດ Code.gs</button>
         </div>
+
+        <div class="card">
+          <button type="button" class="btn btn-danger btn-block" id="btnSettingsLogout">🚪 ອອກຈາກລະບົບ</button>
+        </div>
       </section>
     </main>
 
@@ -1973,6 +1987,7 @@ function doPost(e) {
         OWNER_PIN: 'ly_fixman_owner_pin_v1',
         SESSION: 'ly_fixman_session_v1'
       };
+      const ACTIVE_TAB_SESSION_KEY = 'ly_fixman_active_tab_session_v1';
 
       const DEFAULT_SHOP = {
         name: 'LY FIXMAN',
@@ -2022,6 +2037,27 @@ function doPost(e) {
         techStatus: 'ກຳລັງສ້ອມ'
       };
       let draftItems = [];
+      let hasInitializedRemotePoll = false;
+      let knownDocFingerprints = new Map();
+
+      function getDocFingerprint(d) {
+        const { total } = computeDocTotals(d);
+        return [
+          String(d.id || ''),
+          String(d.docNo || ''),
+          String(d.docType || ''),
+          String(d.docStatus || ''),
+          String(total),
+          String(d.updatedAt || '')
+        ].join('|');
+      }
+
+      function markAllCurrentDocsAsKnown() {
+        knownDocFingerprints = new Map();
+        docs.forEach(d => {
+          knownDocFingerprints.set(String(d.id || d.docNo), getDocFingerprint(d));
+        });
+      }
 
       function showToast(msg) {
         const el = document.getElementById('toast');
@@ -2030,6 +2066,20 @@ function doPost(e) {
         el.classList.add('show');
         clearTimeout(showToast._t);
         showToast._t = setTimeout(() => el.classList.remove('show'), 2400);
+      }
+
+      function showInAppSaveAlert(title, bodyText) {
+        const banner = document.getElementById('browserAlertBanner');
+        const titleEl = document.getElementById('browserAlertTitleText');
+        const bodyEl = document.getElementById('browserAlertBodyText');
+        if (!banner) return;
+        if (titleEl) titleEl.textContent = `🔔 ${title}`;
+        if (bodyEl) bodyEl.textContent = bodyText;
+        banner.classList.add('show');
+        clearTimeout(showInAppSaveAlert._t);
+        showInAppSaveAlert._t = setTimeout(() => {
+          banner.classList.remove('show');
+        }, 5500);
       }
 
       function requestBrowserNotifyPermission() {
@@ -2050,17 +2100,18 @@ function doPost(e) {
           osc.type = 'sine';
           osc.frequency.setValueAtTime(880, ctx.currentTime);
           osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.09);
-          gain.gain.setValueAtTime(0.08, ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.24);
+          gain.gain.setValueAtTime(0.14, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start();
-          osc.stop(ctx.currentTime + 0.25);
+          osc.stop(ctx.currentTime + 0.29);
         } catch (e) {}
       }
 
       function sendBrowserNotification(title, bodyText) {
         playNotifyBeep();
+        showInAppSaveAlert(title, bodyText);
         try {
           if (!('Notification' in window)) return;
           if (Notification.permission === 'granted') {
@@ -2157,6 +2208,22 @@ function doPost(e) {
         }
       }
 
+      function saveActiveSessionOnly() {
+        try {
+          if (currentSession.isLoggedIn) {
+            sessionStorage.setItem(ACTIVE_TAB_SESSION_KEY, JSON.stringify({
+              isLoggedIn: true,
+              role: currentSession.role,
+              staffId: currentSession.staffId,
+              userName: currentSession.userName,
+              permissions: currentSession.permissions
+            }));
+          } else {
+            sessionStorage.removeItem(ACTIVE_TAB_SESSION_KEY);
+          }
+        } catch (e) {}
+      }
+
       function loadLocalData() {
         try {
           const rawDocs = localStorage.getItem(STORAGE_KEYS.DOCS);
@@ -2202,21 +2269,41 @@ function doPost(e) {
           if (savedPin && savedPin.trim()) ownerPin = savedPin.trim();
         } catch (e) {}
 
+        let restoredFromTabSession = false;
         try {
-          const rawSession = localStorage.getItem(STORAGE_KEYS.SESSION);
-          if (rawSession) {
-            const parsed = JSON.parse(rawSession);
-            if (parsed && typeof parsed === 'object') {
+          const rawTabSession = sessionStorage.getItem(ACTIVE_TAB_SESSION_KEY);
+          if (rawTabSession) {
+            const parsedTab = JSON.parse(rawTabSession);
+            if (parsedTab && parsedTab.isLoggedIn) {
               currentSession = {
-                isLoggedIn: false,
-                role: parsed.role === 'owner' ? 'owner' : 'staff',
-                staffId: parsed.staffId || '',
-                userName: parsed.userName || (parsed.role === 'owner' ? 'ເຈົ້າຂອງຮ້ານ' : 'ພະນັກງານທົ່ວໄປ'),
-                permissions: { ...DEFAULT_STAFF_PERMS, ...(parsed.permissions || {}) }
+                isLoggedIn: true,
+                role: parsedTab.role === 'owner' ? 'owner' : 'staff',
+                staffId: parsedTab.staffId || '',
+                userName: parsedTab.userName || (parsedTab.role === 'owner' ? 'ເຈົ້າຂອງຮ້ານ' : 'ພະນັກງານ'),
+                permissions: { ...DEFAULT_STAFF_PERMS, ...(parsedTab.permissions || {}) }
               };
+              restoredFromTabSession = true;
             }
           }
         } catch (e) {}
+
+        if (!restoredFromTabSession) {
+          try {
+            const rawSession = localStorage.getItem(STORAGE_KEYS.SESSION);
+            if (rawSession) {
+              const parsed = JSON.parse(rawSession);
+              if (parsed && typeof parsed === 'object') {
+                currentSession = {
+                  isLoggedIn: false,
+                  role: parsed.role === 'owner' ? 'owner' : 'staff',
+                  staffId: parsed.staffId || '',
+                  userName: parsed.userName || (parsed.role === 'owner' ? 'ເຈົ້າຂອງຮ້ານ' : 'ພະນັກງານທົ່ວໄປ'),
+                  permissions: { ...DEFAULT_STAFF_PERMS, ...(parsed.permissions || {}) }
+                };
+              }
+            }
+          } catch (e) {}
+        }
       }
 
       function saveLocalData() {
@@ -2234,6 +2321,7 @@ function doPost(e) {
             userName: currentSession.userName,
             permissions: currentSession.permissions
           }));
+          saveActiveSessionOnly();
         } catch (e) {
           showToast('ບໍ່ສາມາດບັນທຶກຂໍ້ມູນລົງເຄື່ອງໄດ້');
         }
@@ -2408,6 +2496,7 @@ function doPost(e) {
         saveLocalData();
         populateLoginAccountOptions();
         applySessionUI();
+        showToast('ອອກຈາກລະບົບແລ້ວ');
       }
 
       function isDocFullyPaidStatus(statusStr) {
@@ -3247,7 +3336,7 @@ function doPost(e) {
         let depositInMain = deposit;
         if (depositCurrency !== currency) {
           const depKip = toKipAmount(deposit, depositCurrency, exchangeRate);
-          depositInMain = currency === '₭' ? depKip : (exchangeRate > 0 ? depKip / exchangeRate : 0);
+          depositInMain = currency === '₭' ? depKip : (exchangeRate > 0 ? depKip / rate : 0);
         }
         const balance = isPaidDone ? 0 : (total - depositInMain);
 
@@ -3285,6 +3374,7 @@ function doPost(e) {
         if (idx >= 0) docs[idx] = docObj;
         else docs.unshift(docObj);
 
+        knownDocFingerprints.set(String(docObj.id || docObj.docNo), getDocFingerprint(docObj));
         saveLocalData();
         renderAll();
         const typeLabel = getDocTypeLabel(docObj.docType);
@@ -3314,6 +3404,7 @@ function doPost(e) {
           if (target.id) deletedDocKeys.push(String(target.id));
           if (target.docNo) deletedDocKeys.push(String(target.docNo));
           deletedDocKeys = Array.from(new Set(deletedDocKeys));
+          knownDocFingerprints.delete(String(target.id || target.docNo));
         }
 
         docs = docs.filter(d => String(d.id) !== String(id));
@@ -4207,6 +4298,8 @@ function doPost(e) {
       function applyRemotePayload(payload) {
         if (!payload) return;
         const list = Array.isArray(payload) ? payload : (Array.isArray(payload.data) ? payload.data : []);
+        const newOrUpdatedDocs = [];
+
         if (list.length) {
           const deletedSet = new Set(deletedDocKeys.map(String));
           const map = new Map();
@@ -4218,11 +4311,19 @@ function doPost(e) {
           list.forEach(raw => {
             const norm = normalizeIncomingDoc(raw);
             if (norm && !deletedSet.has(String(norm.id)) && !deletedSet.has(String(norm.docNo))) {
+              const key = String(norm.id || norm.docNo);
+              const fp = getDocFingerprint(norm);
+              if (hasInitializedRemotePoll && knownDocFingerprints.get(key) !== fp) {
+                newOrUpdatedDocs.push(norm);
+              }
+              knownDocFingerprints.set(key, fp);
               map.set(String(norm.id), norm);
             }
           });
           docs = Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
         }
+        hasInitializedRemotePoll = true;
+
         if (payload.shop && typeof payload.shop === 'object') {
           shopInfo = { ...shopInfo, ...payload.shop };
         }
@@ -4235,6 +4336,16 @@ function doPost(e) {
         saveLocalData();
         populateLoginAccountOptions();
         renderAll();
+
+        if (newOrUpdatedDocs.length > 0) {
+          const latest = newOrUpdatedDocs[0];
+          const typeLabel = getDocTypeLabel(latest.docType);
+          const totalFormatted = formatMoney(computeDocTotals(latest).total, latest.currency || '₭');
+          sendBrowserNotification(
+            `${shopInfo.name || 'LY FIXMAN'} • ມີ${typeLabel}ໃໝ່ເຂົ້າມາ`,
+            `ເລກທີ: ${latest.docNo} | ລູກຄ້າ: ${latest.custName} | ຍອດ: ${totalFormatted} (${latest.docStatus})`
+          );
+        }
       }
 
       function syncPullFromGas(silent = false) {
@@ -4339,6 +4450,10 @@ function doPost(e) {
       }
 
       function bindEvents() {
+        document.getElementById('btnCloseAlertBanner')?.addEventListener('click', () => {
+          document.getElementById('browserAlertBanner')?.classList.remove('show');
+        });
+
         document.getElementById('btnLoginSubmit')?.addEventListener('click', handleLoginSubmit);
         document.getElementById('loginPinInput')?.addEventListener('keydown', e => {
           if (e.key === 'Enter') handleLoginSubmit();
@@ -4359,6 +4474,8 @@ function doPost(e) {
         });
 
         document.getElementById('btnSwitchRoleBadge')?.addEventListener('click', logoutToLoginScreen);
+        document.getElementById('btnTopLogout')?.addEventListener('click', logoutToLoginScreen);
+        document.getElementById('btnSettingsLogout')?.addEventListener('click', logoutToLoginScreen);
         document.getElementById('btnTopSync')?.addEventListener('click', () => syncPullFromGas(false));
         document.getElementById('btnTopSettings')?.addEventListener('click', () => switchView('settings'));
 
@@ -4583,6 +4700,7 @@ function doPost(e) {
 
       document.addEventListener('DOMContentLoaded', function () {
         loadLocalData();
+        markAllCurrentDocsAsKnown();
         checkUrlParamGas();
 
         const now = new Date();
@@ -4595,7 +4713,6 @@ function doPost(e) {
           yInp.value = String(now.getFullYear());
         }
 
-        currentSession.isLoggedIn = false;
         saveLocalData();
         populateLoginAccountOptions();
         applySessionUI();
@@ -4604,6 +4721,11 @@ function doPost(e) {
 
         if (getGasUrl()) {
           syncPullFromGas(true);
+          setInterval(() => {
+            if (!document.hidden && getGasUrl()) {
+              syncPullFromGas(true);
+            }
+          }, 15000);
         }
       });
     })();
