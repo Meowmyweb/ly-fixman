@@ -373,9 +373,14 @@
 
     .quick-actions {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 11px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
       margin-bottom: 14px;
+    }
+
+    .quick-actions .btn {
+      padding: 10px 6px;
+      font-size: 12px;
     }
 
     .btn {
@@ -472,6 +477,7 @@
     .doc-type-badge { font-size: 11px; padding: 2px 8px; border-radius: 7px; font-weight: 700; }
     .badge-receipt { background: #eaf4ef; color: #14533c; }
     .badge-repair { background: #fbf6e8; color: #8c6405; }
+    .badge-order { background: #eef4fc; color: #1d5bbf; }
     .doc-meta { font-size: 12px; color: var(--muted); margin-bottom: 8px; line-height: 1.45; }
     .doc-foot {
       display: flex;
@@ -519,14 +525,18 @@
       margin-bottom: 14px;
     }
 
+    .type-switch.three-cols {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
     .type-btn {
       border: none;
       background: transparent;
-      padding: 9px;
+      padding: 9px 6px;
       border-radius: 10px;
       font-family: inherit;
       font-weight: 700;
-      font-size: 13px;
+      font-size: 12px;
       cursor: pointer;
       color: var(--muted);
       transition: all 0.15s ease;
@@ -591,6 +601,14 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+    }
+
+    .order-period-box {
+      background: var(--info-light);
+      border: 1px solid #c9dbf5;
+      border-radius: 13px;
+      padding: 11px 12px;
+      margin-bottom: 12px;
     }
 
     .perm-grid {
@@ -1020,12 +1038,6 @@
       margin-bottom: 6px;
     }
 
-    .sig-line {
-      border-bottom: 1px dotted #64746d;
-      height: 28px;
-      margin-bottom: 4px;
-    }
-
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -1232,6 +1244,7 @@
         <div class="quick-actions">
           <button type="button" class="btn btn-primary" id="btnQuickReceipt">🧾 ໃບຮັບເງິນ</button>
           <button type="button" class="btn btn-outline" id="btnQuickRepair">🔧 ໃບຮັບສ້ອມ</button>
+          <button type="button" class="btn btn-outline" id="btnQuickOrder">📦 ໃບສັ່ງເຄື່ອງ</button>
         </div>
 
         <div class="card">
@@ -1243,6 +1256,7 @@
             <button type="button" class="chip active" data-filter="all">ທັງໝົດ</button>
             <button type="button" class="chip" data-filter="repair">ໃບຮັບສ້ອມ</button>
             <button type="button" class="chip" data-filter="receipt">ໃບຮັບເງິນ</button>
+            <button type="button" class="chip" data-filter="order">ໃບສັ່ງເຄື່ອງ</button>
             <button type="button" class="chip" data-filter="pending">ກຳລັງສ້ອມ / ຄ້າງ</button>
             <button type="button" class="chip" data-filter="done">ສຳເລັດແລ້ວ</button>
           </div>
@@ -1260,6 +1274,7 @@
             <button type="button" class="chip active" data-docfilter="all">ທັງໝົດ</button>
             <button type="button" class="chip" data-docfilter="receipt">ໃບຮັບເງິນ</button>
             <button type="button" class="chip" data-docfilter="repair">ໃບຮັບສ້ອມ</button>
+            <button type="button" class="chip" data-docfilter="order">ໃບສັ່ງເຄື່ອງ</button>
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <input type="text" id="docSearchInput" placeholder="ຄົ້ນຫາ: ເລກທີບິນ, ຊື່ລູກຄ້າ, ເບີໂທ, ລຸ້ນ, ຊື່ຊ່າງ..." />
@@ -1275,9 +1290,10 @@
             <span class="doc-type-badge badge-receipt en-num" id="editorDocBadge">REC-0001</span>
           </div>
 
-          <div class="type-switch">
+          <div class="type-switch three-cols">
             <button type="button" class="type-btn active" id="btnTypeReceipt">🧾 ໃບຮັບເງິນ</button>
             <button type="button" class="type-btn" id="btnTypeRepair">🔧 ໃບຮັບສ້ອມ</button>
+            <button type="button" class="type-btn" id="btnTypeOrder">📦 ໃບສັ່ງເຄື່ອງ</button>
           </div>
 
           <div class="tech-banner" id="techBannerBox" style="display:none;">
@@ -1286,6 +1302,20 @@
               <div style="font-size:11.5px;color:#6c5209;" id="techBannerSummary">ຍັງບໍ່ໄດ້ບັນທຶກຂໍ້ມູນຊ່າງ</div>
             </div>
             <button type="button" class="btn btn-gold btn-sm" id="btnOpenTechModal">ຊ່າງຮັບງານ</button>
+          </div>
+
+          <div class="order-period-box" id="orderPeriodFields" style="display:none;">
+            <div style="font-size:12.5px;font-weight:700;color:var(--info);margin-bottom:7px;">📅 ກຳນົດໄລຍະເວລາສັ່ງເຄື່ອງ</div>
+            <div class="form-row" style="margin-bottom:0;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="fOrderFromDate">ແຕ່ວັນທີ</label>
+                <input type="date" id="fOrderFromDate" class="en-num" />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="fOrderToDate">ຫາວັນທີ</label>
+                <input type="date" id="fOrderToDate" class="en-num" />
+              </div>
+            </div>
           </div>
 
           <div class="form-row">
@@ -1314,6 +1344,7 @@
               <select id="fDocStatus">
                 <option value="ກຳລັງສ້ອມ">ກຳລັງສ້ອມ</option>
                 <option value="ລໍຖ້າອາໄຫຼ່">ລໍຖ້າອາໄຫຼ່</option>
+                <option value="ກຳລັງສັ່ງເຄື່ອງ">ກຳລັງສັ່ງເຄື່ອງ</option>
                 <option value="ສຳເລັດແລ້ວ">ສຳເລັດແລ້ວ</option>
                 <option value="ຈ່າຍຄົບແລ້ວ">ຈ່າຍຄົບແລ້ວ</option>
                 <option value="ຄ້າງຊຳລະ">ຄ້າງຊຳລະ</option>
@@ -1336,10 +1367,10 @@
 
           <div id="exchangeRateInfoLine" style="display:none;font-size:11.5px;color:#0d6efd;font-weight:700;margin-bottom:8px;" class="en-num"></div>
 
-          <div style="font-size:12.5px;font-weight:700;color:var(--primary);margin:8px 0 6px;">👤 ຂໍ້ມູນລູກຄ້າ</div>
+          <div style="font-size:12.5px;font-weight:700;color:var(--primary);margin:8px 0 6px;">👤 ຂໍ້ມູນລູກຄ້າ / ຜູ້ສັ່ງເຄື່ອງ</div>
           <div class="form-row">
             <div class="form-group">
-              <label for="fCustName">ຊື່ລູກຄ້າ</label>
+              <label for="fCustName">ຊື່ລູກຄ້າ / ຮ້ານຄ້າ</label>
               <input type="text" id="fCustName" placeholder="ຊື່ລູກຄ້າ" />
             </div>
             <div class="form-group">
@@ -1360,7 +1391,7 @@
           </div>
 
           <div id="repairDeviceFields" style="display:none;">
-            <div style="font-size:12.5px;font-weight:700;color:var(--primary);margin:8px 0 6px;">💻 ຂໍ້ມູນອຸປະກອນຮັບສ້ອມ</div>
+            <div style="font-size:12.5px;font-weight:700;color:var(--primary);margin:8px 0 6px;">💻 ຂໍ້ມູນອຸປະກອນ / ລາຍລະອຽດເຄື່ອງ</div>
             <div class="form-row">
               <div class="form-group">
                 <label for="fDeviceModel">ຍີ່ຫໍ້ / ລຸ້ນ</label>
@@ -1372,8 +1403,8 @@
               </div>
             </div>
             <div class="form-group">
-              <label for="fSymptom">ອາການເບື້ອງຕົ້ນ</label>
-              <input type="text" id="fSymptom" placeholder="ອາການເສຍ / ຄວາມຕ້ອງການຂອງລູກຄ້າ" />
+              <label for="fSymptom">ອາການເບື້ອງຕົ້ນ / ໝາຍເຫດການສັ່ງ</label>
+              <input type="text" id="fSymptom" placeholder="ອາການເສຍ / ລາຍລະອຽດເພີ່ມເຕີມ" />
             </div>
           </div>
 
@@ -1423,7 +1454,7 @@
       <section id="view-printbill" class="view-section">
         <div class="card no-print">
           <div class="card-title">
-            <span>🖨️ ພິມໃບບິນຮັບເງິນ & ໃບຮັບສ້ອມ</span>
+            <span>🖨️ ພິມໃບບິນຮັບເງິນ, ໃບຮັບສ້ອມ & ໃບສັ່ງເຄື່ອງ</span>
             <button type="button" class="btn btn-primary btn-sm" id="btnPrintBillNow">🖨️ ສັ່ງພິມບິນ</button>
           </div>
           <div class="form-group" style="margin-bottom:8px;">
@@ -1729,7 +1760,7 @@
           <div class="code-box" id="gasCodePreview">function doGet(e) {
   var params = (e && e.parameter) ? e.parameter : {};
   if (params.action === 'get') {
-    var payloadStr = JSON.stringify(getDocumentsFromSheet());
+    var payloadStr = JSON.stringify(getAllDataFromSheet());
     if (params.callback) {
       var safeCb = String(params.callback).replace(/[^a-zA-Z0-9_$.]/g, '');
       return ContentService.createTextOutput(safeCb + '(' + payloadStr + ');')
@@ -1746,6 +1777,10 @@
 function doPost(e) {
   try {
     var payload = JSON.parse(e.postData.contents || '{}');
+    if (payload.action === 'deleteDoc') {
+      return ContentService.createTextOutput(JSON.stringify(deleteDocumentFromSheet(payload.id, payload.docNo)))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     return ContentService.createTextOutput(JSON.stringify(saveDocumentToSheet(payload.doc || payload)))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
@@ -1843,6 +1878,7 @@ function doPost(e) {
       const DEFAULT_GSHEET_WEBAPP_URL = '';
       const STORAGE_KEYS = {
         DOCS: 'ly_fixman_docs_v1',
+        DELETED_IDS: 'ly_fixman_deleted_ids_v1',
         TECHS: 'ly_fixman_techs_v1',
         GAS_URL: 'ly_fixman_gas_url_v1',
         SHOP: 'ly_fixman_shop_v1',
@@ -1873,6 +1909,7 @@ function doPost(e) {
       };
 
       let docs = [];
+      let deletedDocKeys = [];
       let technicians = [];
       let staffList = [];
       let shopInfo = { ...DEFAULT_SHOP };
@@ -1953,6 +1990,23 @@ function doPost(e) {
         return `${currency || '₭'} ${formatted}`;
       }
 
+      function formatShortDateDmy(isoStr) {
+        const iso = normalizeAnyDateToIso(isoStr);
+        const m = iso && iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+        return String(isoStr || '').trim();
+      }
+
+      function formatOrderPeriodText(doc) {
+        if (!doc) return '';
+        const f = formatShortDateDmy(doc.orderFromDate);
+        const t = formatShortDateDmy(doc.orderToDate);
+        if (f && t) return `ແຕ່ວັນທີ ${f} ຫາ ${t}`;
+        if (f) return `ແຕ່ວັນທີ ${f}`;
+        if (t) return `ຫາວັນທີ ${t}`;
+        return '';
+      }
+
       function setSyncStatus(state, label) {
         const dot = document.getElementById('syncDot');
         const txt = document.getElementById('syncStatusText');
@@ -1971,6 +2025,14 @@ function doPost(e) {
           if (!Array.isArray(docs)) docs = [];
         } catch (e) {
           docs = [];
+        }
+
+        try {
+          const rawDel = localStorage.getItem(STORAGE_KEYS.DELETED_IDS);
+          deletedDocKeys = rawDel ? JSON.parse(rawDel) : [];
+          if (!Array.isArray(deletedDocKeys)) deletedDocKeys = [];
+        } catch (e) {
+          deletedDocKeys = [];
         }
 
         try {
@@ -2021,6 +2083,7 @@ function doPost(e) {
       function saveLocalData() {
         try {
           localStorage.setItem(STORAGE_KEYS.DOCS, JSON.stringify(docs));
+          localStorage.setItem(STORAGE_KEYS.DELETED_IDS, JSON.stringify(deletedDocKeys));
           localStorage.setItem(STORAGE_KEYS.TECHS, JSON.stringify(technicians));
           localStorage.setItem(STORAGE_KEYS.STAFF, JSON.stringify(staffList));
           localStorage.setItem(STORAGE_KEYS.SHOP, JSON.stringify(shopInfo));
@@ -2278,6 +2341,26 @@ function doPost(e) {
         return false;
       }
 
+      function normalizeDocType(rawType, docNo = '') {
+        const t = String(rawType || '').toLowerCase();
+        const no = String(docNo || '').toUpperCase();
+        if (t === 'repair' || t.includes('ສ້ອມ') || no.startsWith('REP-')) return 'repair';
+        if (t === 'order' || t.includes('ສັ່ງ') || no.startsWith('ORD-')) return 'order';
+        return 'receipt';
+      }
+
+      function getDocTypeLabel(type) {
+        if (type === 'repair') return 'ໃບຮັບສ້ອມ';
+        if (type === 'order') return 'ໃບສັ່ງເຄື່ອງ';
+        return 'ໃບຮັບເງິນ';
+      }
+
+      function getDocTypeBadgeHtml(type) {
+        if (type === 'repair') return '<span class="doc-type-badge badge-repair" style="margin-left:6px;">🔧 ໃບຮັບສ້ອມ</span>';
+        if (type === 'order') return '<span class="doc-type-badge badge-order" style="margin-left:6px;">📦 ໃບສັ່ງເຄື່ອງ</span>';
+        return '<span class="doc-type-badge badge-receipt" style="margin-left:6px;">🧾 ໃບຮັບເງິນ</span>';
+      }
+
       function normalizeIncomingDoc(raw) {
         if (!raw || typeof raw !== 'object') return null;
         const items = Array.isArray(raw.items) && raw.items.length
@@ -2289,12 +2372,16 @@ function doPost(e) {
           : [{ name: 'ລາຍການ', qty: 1, price: parseNum(raw.total) }];
 
         const normDate = normalizeAnyDateToIso(raw.docDate || raw.date || '') || new Date().toISOString().slice(0, 10);
+        const docNo = String(raw.docNo || raw.id || 'REC-0001');
+        const docType = normalizeDocType(raw.docType, docNo);
 
         return {
           id: String(raw.id || ('doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
-          docNo: String(raw.docNo || raw.id || 'REC-0001'),
-          docType: raw.docType === 'repair' ? 'repair' : 'receipt',
+          docNo,
+          docType,
           docDate: normDate,
+          orderFromDate: normalizeAnyDateToIso(raw.orderFromDate || ''),
+          orderToDate: normalizeAnyDateToIso(raw.orderToDate || ''),
           currency: raw.currency || '₭',
           depositCurrency: raw.depositCurrency || raw.currency || '₭',
           exchangeRate: parseNum(raw.exchangeRate),
@@ -2724,7 +2811,7 @@ function doPost(e) {
       }
 
       function generateNextDocNo(type) {
-        const prefix = type === 'repair' ? 'REP-' : 'REC-';
+        const prefix = type === 'repair' ? 'REP-' : (type === 'order' ? 'ORD-' : 'REC-');
         let maxNum = 0;
         docs.forEach(d => {
           const no = String(d.docNo || '');
@@ -2737,28 +2824,33 @@ function doPost(e) {
       }
 
       function setEditorDocType(type) {
-        currentDocType = type === 'repair' ? 'repair' : 'receipt';
+        currentDocType = normalizeDocType(type);
         const btnRec = document.getElementById('btnTypeReceipt');
         const btnRep = document.getElementById('btnTypeRepair');
+        const btnOrd = document.getElementById('btnTypeOrder');
         const techBanner = document.getElementById('techBannerBox');
+        const orderPeriodBox = document.getElementById('orderPeriodFields');
         const devFields = document.getElementById('repairDeviceFields');
         const badge = document.getElementById('editorDocBadge');
         const docNoInp = document.getElementById('fDocNo');
 
         if (btnRec) btnRec.classList.toggle('active', currentDocType === 'receipt');
         if (btnRep) btnRep.classList.toggle('active', currentDocType === 'repair');
+        if (btnOrd) btnOrd.classList.toggle('active', currentDocType === 'order');
         if (techBanner) techBanner.style.display = currentDocType === 'repair' ? 'flex' : 'none';
-        if (devFields) devFields.style.display = currentDocType === 'repair' ? 'block' : 'none';
+        if (orderPeriodBox) orderPeriodBox.style.display = currentDocType === 'order' ? 'block' : 'none';
+        if (devFields) devFields.style.display = (currentDocType === 'repair' || currentDocType === 'order') ? 'block' : 'none';
 
         if (!editingId && docNoInp) {
           const curNo = docNoInp.value.trim();
-          if (!curNo || curNo.startsWith('REC-') || curNo.startsWith('REP-')) {
+          if (!curNo || curNo.startsWith('REC-') || curNo.startsWith('REP-') || curNo.startsWith('ORD-')) {
             docNoInp.value = generateNextDocNo(currentDocType);
           }
         }
         if (badge && docNoInp) {
           badge.textContent = docNoInp.value.trim() || generateNextDocNo(currentDocType);
-          badge.className = `doc-type-badge en-num ${currentDocType === 'repair' ? 'badge-repair' : 'badge-receipt'}`;
+          const badgeCls = currentDocType === 'repair' ? 'badge-repair' : (currentDocType === 'order' ? 'badge-order' : 'badge-receipt');
+          badge.className = `doc-type-badge en-num ${badgeCls}`;
         }
       }
 
@@ -2872,18 +2964,22 @@ function doPost(e) {
           showToast('ບໍ່ມີສິດສ້າງເອກະສານ');
           return;
         }
+        const normType = normalizeDocType(type);
         editingId = null;
         const titleEl = document.getElementById('editorFormTitle');
         if (titleEl) titleEl.textContent = 'ສ້າງເອກະສານໃໝ່';
 
         const today = new Date().toISOString().slice(0, 10);
         const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
-        setVal('fDocNo', generateNextDocNo(type));
+        setVal('fDocNo', generateNextDocNo(normType));
         setVal('fDocDate', today);
+        setVal('fOrderFromDate', normType === 'order' ? today : '');
+        setVal('fOrderToDate', '');
         setVal('fCurrency', '₭');
         setVal('fDepositCurrency', '₭');
         setVal('fExchangeRate', '0');
-        setVal('fDocStatus', type === 'repair' ? 'ກຳລັງສ້ອມ' : 'ຈ່າຍຄົບແລ້ວ');
+        const defaultStatus = normType === 'repair' ? 'ກຳລັງສ້ອມ' : (normType === 'order' ? 'ກຳລັງສັ່ງເຄື່ອງ' : 'ຈ່າຍຄົບແລ້ວ');
+        setVal('fDocStatus', defaultStatus);
         setVal('fCustName', '');
         setVal('fCustPhone', '');
         setVal('fCustAddr', '');
@@ -2903,7 +2999,7 @@ function doPost(e) {
         };
         draftItems = [{ name: '', qty: 1, price: 0 }];
 
-        setEditorDocType(type);
+        setEditorDocType(normType);
         updateTechBannerText();
         renderItemsEditor();
         recalcTotals();
@@ -2925,6 +3021,8 @@ function doPost(e) {
         const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v ?? ''; };
         setVal('fDocNo', doc.docNo || '');
         setVal('fDocDate', getDocIsoDate(doc) || new Date().toISOString().slice(0, 10));
+        setVal('fOrderFromDate', normalizeAnyDateToIso(doc.orderFromDate || ''));
+        setVal('fOrderToDate', normalizeAnyDateToIso(doc.orderToDate || ''));
         setVal('fCurrency', doc.currency || '₭');
         setVal('fDepositCurrency', doc.depositCurrency || doc.currency || '₭');
         setVal('fExchangeRate', String(doc.exchangeRate || 0));
@@ -2960,6 +3058,8 @@ function doPost(e) {
       function saveCurrentDocument() {
         const docNo = (document.getElementById('fDocNo')?.value || '').trim() || generateNextDocNo(currentDocType);
         const docDate = (document.getElementById('fDocDate')?.value || '').trim() || new Date().toISOString().slice(0, 10);
+        const orderFromDate = currentDocType === 'order' ? (document.getElementById('fOrderFromDate')?.value || '').trim() : '';
+        const orderToDate = currentDocType === 'order' ? (document.getElementById('fOrderToDate')?.value || '').trim() : '';
         const currency = document.getElementById('fCurrency')?.value || '₭';
         const depositCurrency = document.getElementById('fDepositCurrency')?.value || currency;
         const exchangeRate = parseNum(document.getElementById('fExchangeRate')?.value);
@@ -3005,6 +3105,8 @@ function doPost(e) {
           docNo,
           docType: currentDocType,
           docDate,
+          orderFromDate,
+          orderToDate,
           currency,
           depositCurrency,
           exchangeRate,
@@ -3025,6 +3127,8 @@ function doPost(e) {
           docStatus,
           updatedAt: Date.now()
         };
+
+        deletedDocKeys = deletedDocKeys.filter(k => k !== String(docObj.id) && k !== String(docObj.docNo));
 
         const idx = docs.findIndex(d => String(d.id) === String(docObj.id));
         if (idx >= 0) docs[idx] = docObj;
@@ -3048,10 +3152,21 @@ function doPost(e) {
           showToast('ບໍ່ມີສິດລຶບເອກະສານ');
           return;
         }
+        const target = docs.find(d => String(d.id) === String(id));
+        if (target) {
+          if (target.id) deletedDocKeys.push(String(target.id));
+          if (target.docNo) deletedDocKeys.push(String(target.docNo));
+          deletedDocKeys = Array.from(new Set(deletedDocKeys));
+        }
+
         docs = docs.filter(d => String(d.id) !== String(id));
         saveLocalData();
         renderAll();
         showToast('ລຶບເອກະສານແລ້ວ');
+
+        if (getGasUrl() && target) {
+          syncDeleteDocFromGas(target.id, target.docNo);
+        }
       }
 
       function openPrintBillForDoc(id) {
@@ -3129,7 +3244,11 @@ function doPost(e) {
 
         if (noEl) noEl.textContent = doc.docNo || doc.id;
         if (dateEl) dateEl.textContent = `ວັນທີ: ${doc.docDate || '-'}`;
-        if (titleEl) titleEl.textContent = doc.docType === 'repair' ? 'ໃບຮັບສ້ອມ / ໃບຮັບເຄື່ອງ' : 'ໃບຮັບເງິນ';
+        if (titleEl) {
+          titleEl.textContent = doc.docType === 'repair'
+            ? 'ໃບຮັບສ້ອມ / ໃບຮັບເຄື່ອງ'
+            : (doc.docType === 'order' ? 'ໃບສັ່ງເຄື່ອງ' : 'ໃບຮັບເງິນ');
+        }
 
         const rowsHtml = (Array.isArray(doc.items) ? doc.items : []).map((it, i) => {
           const qty = parseNum(it.qty) || 1;
@@ -3212,21 +3331,26 @@ function doPost(e) {
           `;
         }
 
+        const custTitleLabel = doc.docType === 'order' ? 'ຜູ້ສັ່ງ / ຮ້ານຄ້າ:' : 'ລູກຄ້າ:';
+        const sigRightLabel = doc.docType === 'order' ? 'ຜູ້ສັ່ງ / ຜູ້ຮັບເຄື່ອງ' : 'ລູກຄ້າ';
+        const orderPeriodStr = doc.docType === 'order' ? formatOrderPeriodText(doc) : '';
+
         if (bodyEl) {
           bodyEl.innerHTML = `
             <div class="bill-info-panel">
               <div>
-                <div><strong>ລູກຄ້າ:</strong> ${escapeHtml(doc.custName || 'ລູກຄ້າທົ່ວໄປ')}</div>
+                <div><strong>${custTitleLabel}</strong> ${escapeHtml(doc.custName || 'ລູກຄ້າທົ່ວໄປ')}</div>
                 <div><strong>ເບີໂທ:</strong> <span class="en-num">${escapeHtml(doc.custPhone || '-')}</span></div>
                 <div><strong>ທີ່ຢູ່:</strong> ${escapeHtml(doc.custAddr || '-')}</div>
                 ${doc.custSocial ? `<div><strong>FB/WA:</strong> ${escapeHtml(doc.custSocial)}</div>` : ''}
               </div>
               <div class="bill-info-right">
                 <div><strong>ສະຖານະ:</strong> ${escapeHtml(doc.docStatus || '-')}</div>
+                ${orderPeriodStr ? `<div><strong>ໄລຍະສັ່ງ:</strong> <span class="en-num">${escapeHtml(orderPeriodStr)}</span></div>` : ''}
                 ${doc.techName ? `<div><strong>ຊ່າງ:</strong> ${escapeHtml(doc.techName)}</div>` : ''}
                 ${doc.deviceModel ? `<div><strong>ລຸ້ນ:</strong> ${escapeHtml(doc.deviceModel)}</div>` : ''}
                 ${doc.serialNo ? `<div><strong>S/N:</strong> <span class="en-num">${escapeHtml(doc.serialNo)}</span></div>` : ''}
-                ${doc.symptom ? `<div><strong>ອາການ:</strong> ${escapeHtml(doc.symptom)}</div>` : ''}
+                ${doc.symptom ? `<div><strong>${doc.docType === 'order' ? 'ໝາຍເຫດ:' : 'ອາການ:'}</strong> ${escapeHtml(doc.symptom)}</div>` : ''}
               </div>
             </div>
 
@@ -3257,7 +3381,7 @@ function doPost(e) {
               </div>
               <div>
                 <div class="sig-line"></div>
-                <div style="font-weight:700;">ລູກຄ້າ</div>
+                <div style="font-weight:700;">${sigRightLabel}</div>
               </div>
             </div>
           `;
@@ -3275,7 +3399,7 @@ function doPost(e) {
         let balanceKip = 0;
 
         docs.forEach(d => {
-          const { total, deposit, balance } = computeDocTotals(d);
+          const { total, deposit } = computeDocTotals(d);
           const curr = d.currency || '₭';
           const depCurr = d.depositCurrency || curr;
           const rate = parseNum(d.exchangeRate);
@@ -3300,9 +3424,10 @@ function doPost(e) {
         const filtered = docs.filter(d => {
           if (currentFilter === 'repair') return d.docType === 'repair';
           if (currentFilter === 'receipt') return d.docType === 'receipt';
+          if (currentFilter === 'order') return d.docType === 'order';
           if (currentFilter === 'pending') {
             const { balance } = computeDocTotals(d);
-            return balance > 0 || ['ກຳລັງສ້ອມ', 'ລໍຖ້າອາໄຫຼ່', 'ຄ້າງຊຳລະ'].includes(d.docStatus);
+            return balance > 0 || ['ກຳລັງສ້ອມ', 'ລໍຖ້າອາໄຫຼ່', 'ກຳລັງສັ່ງເຄື່ອງ', 'ຄ້າງຊຳລະ'].includes(d.docStatus);
           }
           if (currentFilter === 'done') {
             return ['ສຳເລັດແລ້ວ', 'ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(d.docStatus);
@@ -3322,19 +3447,20 @@ function doPost(e) {
         listEl.innerHTML = filtered.slice(0, 15).map(d => {
           const { total, balance } = computeDocTotals(d);
           const curr = d.currency || '₭';
-          const badgeCls = d.docType === 'repair' ? 'badge-repair' : 'badge-receipt';
-          const badgeTxt = d.docType === 'repair' ? '🔧 ໃບຮັບສ້ອມ' : '🧾 ໃບຮັບເງິນ';
+          const badgeHtml = getDocTypeBadgeHtml(d.docType);
+          const orderPeriodStr = d.docType === 'order' ? formatOrderPeriodText(d) : '';
           return `
             <div class="doc-item">
               <div class="doc-top">
                 <div>
                   <span class="doc-id en-num">${escapeHtml(d.docNo || d.id)}</span>
-                  <span class="doc-type-badge ${badgeCls}" style="margin-left:6px;">${badgeTxt}</span>
+                  ${badgeHtml}
                 </div>
                 <span style="font-size:11.5px;font-weight:700;color:${balance > 0 ? 'var(--danger)' : 'var(--primary)'};">${escapeHtml(d.docStatus || '')}</span>
               </div>
               <div class="doc-meta en-num">
                 👤 ${escapeHtml(d.custName || 'ລູກຄ້າທົ່ວໄປ')}${d.custPhone ? ' • ' + escapeHtml(d.custPhone) : ''} • 📅 ${escapeHtml(d.docDate || '')}
+                ${orderPeriodStr ? `<br>🗓️ ໄລຍະສັ່ງ: ${escapeHtml(orderPeriodStr)}` : ''}
                 ${d.techName ? `<br>👷 ຊ່າງ: ${escapeHtml(d.techName)}` : ''}
               </div>
               <div class="doc-foot">
@@ -3359,7 +3485,7 @@ function doPost(e) {
           if (currentDocTypeFilter !== 'all' && d.docType !== currentDocTypeFilter) return false;
           if (!q) return true;
           const hay = [
-            d.docNo, d.custName, d.custPhone, d.deviceModel, d.serialNo, d.symptom, d.techName, d.docDate, d.docStatus
+            d.docNo, d.custName, d.custPhone, d.deviceModel, d.serialNo, d.symptom, d.techName, d.docDate, d.orderFromDate, d.orderToDate, d.docStatus
           ].join(' ').toLowerCase();
           return hay.includes(q);
         });
@@ -3372,19 +3498,20 @@ function doPost(e) {
         listEl.innerHTML = filtered.map(d => {
           const { total, balance } = computeDocTotals(d);
           const curr = d.currency || '₭';
-          const badgeCls = d.docType === 'repair' ? 'badge-repair' : 'badge-receipt';
-          const badgeTxt = d.docType === 'repair' ? '🔧 ໃບຮັບສ້ອມ' : '🧾 ໃບຮັບເງິນ';
+          const badgeHtml = getDocTypeBadgeHtml(d.docType);
+          const orderPeriodStr = d.docType === 'order' ? formatOrderPeriodText(d) : '';
           return `
             <div class="doc-item">
               <div class="doc-top">
                 <div>
                   <span class="doc-id en-num">${escapeHtml(d.docNo || d.id)}</span>
-                  <span class="doc-type-badge ${badgeCls}" style="margin-left:6px;">${badgeTxt}</span>
+                  ${badgeHtml}
                 </div>
                 <span style="font-size:11.5px;font-weight:700;color:var(--primary);">${escapeHtml(d.docStatus || '')}</span>
               </div>
               <div class="doc-meta en-num">
                 👤 ${escapeHtml(d.custName || '')}${d.custPhone ? ' • ' + escapeHtml(d.custPhone) : ''} • 📅 ${escapeHtml(d.docDate || '')}
+                ${orderPeriodStr ? `<br>🗓️ ໄລຍະສັ່ງ: ${escapeHtml(orderPeriodStr)}` : ''}
                 ${d.deviceModel ? `<br>💻 ${escapeHtml(d.deviceModel)}${d.serialNo ? ' (S/N: ' + escapeHtml(d.serialNo) + ')' : ''}` : ''}
                 ${d.techName ? `<br>👷 ຊ່າງ: ${escapeHtml(d.techName)}` : ''}
               </div>
@@ -3508,12 +3635,14 @@ function doPost(e) {
                 const depKip = toKipAmount(deposit, depCurr, rate);
                 const balKip = totKip - depKip;
 
-                const typeLabel = d.docType === 'repair' ? 'ໃບຮັບສ້ອມ' : 'ໃບຮັບເງິນ';
+                const typeLabel = getDocTypeLabel(d.docType);
+                const orderPeriodStr = d.docType === 'order' ? formatOrderPeriodText(d) : '';
                 const itemNames = Array.isArray(d.items) && d.items.length
                   ? d.items.map(it => it.name).filter(Boolean).join(', ') || '-'
                   : '-';
 
                 const machineParts = [];
+                if (orderPeriodStr) machineParts.push(`ໄລຍະສັ່ງ: ${escapeHtml(orderPeriodStr)}`);
                 if (d.deviceModel) machineParts.push(`ເຄື່ອງ: ${escapeHtml(d.deviceModel)}`);
                 if (d.serialNo) machineParts.push(`S/N: ${escapeHtml(d.serialNo)}`);
                 machineParts.push(`ລາຍການ: ${escapeHtml(itemNames)}`);
@@ -3778,11 +3907,18 @@ function doPost(e) {
         if (!payload) return;
         const list = Array.isArray(payload) ? payload : (Array.isArray(payload.data) ? payload.data : []);
         if (list.length) {
+          const deletedSet = new Set(deletedDocKeys.map(String));
           const map = new Map();
-          docs.forEach(d => map.set(String(d.id), d));
+          docs.forEach(d => {
+            if (!deletedSet.has(String(d.id)) && !deletedSet.has(String(d.docNo))) {
+              map.set(String(d.id), d);
+            }
+          });
           list.forEach(raw => {
             const norm = normalizeIncomingDoc(raw);
-            if (norm) map.set(String(norm.id), norm);
+            if (norm && !deletedSet.has(String(norm.id)) && !deletedSet.has(String(norm.docNo))) {
+              map.set(String(norm.id), norm);
+            }
           });
           docs = Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
         }
@@ -3847,7 +3983,7 @@ function doPost(e) {
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(obj)
         }).then(() => {
-          setSyncStatus('synced', 'ສົ່ງຂໍ້ມູນແລ້ວ');
+          setSyncStatus('synced', 'ຊິ້ງສຳເລັດ');
           if (successMsg) showToast(successMsg);
         }).catch(() => {
           setSyncStatus('error', 'ສົ່ງຂໍ້ມູນຜິດພາດ');
@@ -3856,6 +3992,10 @@ function doPost(e) {
 
       function syncPushDocToGas(docObj) {
         postPayloadToGas({ action: 'saveDoc', doc: docObj });
+      }
+
+      function syncDeleteDocFromGas(docId, docNo) {
+        postPayloadToGas({ action: 'deleteDoc', id: docId || '', docNo: docNo || '' });
       }
 
       function syncPushShopToGas(shopObj) {
@@ -3927,6 +4067,7 @@ function doPost(e) {
 
         document.getElementById('btnQuickReceipt')?.addEventListener('click', () => openNewEditor('receipt'));
         document.getElementById('btnQuickRepair')?.addEventListener('click', () => openNewEditor('repair'));
+        document.getElementById('btnQuickOrder')?.addEventListener('click', () => openNewEditor('order'));
         document.getElementById('btnDocsNew')?.addEventListener('click', () => openNewEditor('receipt'));
 
         document.querySelectorAll('#homeFilters .chip').forEach(ch => {
@@ -3951,6 +4092,7 @@ function doPost(e) {
 
         document.getElementById('btnTypeReceipt')?.addEventListener('click', () => setEditorDocType('receipt'));
         document.getElementById('btnTypeRepair')?.addEventListener('click', () => setEditorDocType('repair'));
+        document.getElementById('btnTypeOrder')?.addEventListener('click', () => setEditorDocType('order'));
         document.getElementById('fDocNo')?.addEventListener('input', e => {
           const badge = document.getElementById('editorDocBadge');
           if (badge) badge.textContent = e.target.value.trim() || 'REC-0001';
