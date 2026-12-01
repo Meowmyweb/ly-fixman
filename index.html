@@ -2264,16 +2264,16 @@ function doPost(e) {
 
       function logoutToLoginScreen() {
         populateLoginAccountOptions();
-        currentSession.isLoggedIn = false;
-        saveLocalData();
-        applySessionUI();
+      function isDocFullyPaidStatus(statusStr) {
+        const s = String(statusStr || '').replace(/\s+/g, '').trim();
+        return s.includes('ຈ່າຍຄົບ') || s.includes('ສົ່ງມອບ') || s === 'ສຳເລັດແລ້ວ';
       }
 
       function computeDocTotals(doc) {
         const items = Array.isArray(doc.items) ? doc.items : [];
         const total = items.reduce((sum, it) => sum + parseNum(it.qty) * parseNum(it.price), 0);
         const deposit = parseNum(doc.deposit);
-        const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(doc.docStatus || '').trim());
+        const isPaidDone = isDocFullyPaidStatus(doc.docStatus);
         const balance = isPaidDone ? 0 : (total - deposit);
         return { total, deposit, balance };
       }
@@ -2900,7 +2900,7 @@ function doPost(e) {
         const depCurr = document.getElementById('fDepositCurrency')?.value || curr;
         const rate = parseNum(document.getElementById('fExchangeRate')?.value);
         const statusVal = document.getElementById('fDocStatus')?.value || '';
-        const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(statusVal);
+        const isPaidDone = isDocFullyPaidStatus(statusVal);
 
         const exWrap = document.getElementById('exchangeRateWrap');
         const exInfo = document.getElementById('exchangeRateInfoLine');
@@ -3096,7 +3096,7 @@ function doPost(e) {
         const itemsToSave = cleanedItems.length ? cleanedItems : [{ name: 'ບໍລິການ', qty: 1, price: 0 }];
         const total = itemsToSave.reduce((s, it) => s + it.qty * it.price, 0);
         const deposit = parseNum(document.getElementById('fDeposit')?.value);
-        const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(docStatus);
+        const isPaidDone = isDocFullyPaidStatus(docStatus);
 
         let depositInMain = deposit;
         if (depositCurrency !== currency) {
@@ -3221,7 +3221,7 @@ function doPost(e) {
         const depCurr = doc.depositCurrency || curr;
         const rate = parseNum(doc.exchangeRate);
         const { total, deposit } = computeDocTotals(doc);
-        const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(doc.docStatus || '').trim());
+        const isPaidDone = isDocFullyPaidStatus(doc.docStatus);
 
         const totalKip = toKipAmount(total, curr, rate);
         const depositKip = toKipAmount(deposit, depCurr, rate);
@@ -3409,7 +3409,7 @@ function doPost(e) {
           const curr = d.currency || '₭';
           const depCurr = d.depositCurrency || curr;
           const rate = parseNum(d.exchangeRate);
-          const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(d.docStatus || '').trim());
+          const isPaidDone = isDocFullyPaidStatus(d.docStatus);
 
           const totKip = toKipAmount(total, curr, rate);
           const depKip = toKipAmount(deposit, depCurr, rate);
@@ -3453,6 +3453,8 @@ function doPost(e) {
 
         listEl.innerHTML = filtered.slice(0, 15).map(d => {
           const { total, balance } = computeDocTotals(d);
+          const isPaidDone = isDocFullyPaidStatus(d.docStatus);
+          const showBalance = !isPaidDone && balance > 0;
           const curr = d.currency || '₭';
           const badgeHtml = getDocTypeBadgeHtml(d.docType);
           const orderPeriodStr = d.docType === 'order' ? formatOrderPeriodText(d) : '';
@@ -3463,7 +3465,7 @@ function doPost(e) {
                   <span class="doc-id en-num">${escapeHtml(d.docNo || d.id)}</span>
                   ${badgeHtml}
                 </div>
-                <span style="font-size:11.5px;font-weight:700;color:${balance > 0 ? 'var(--danger)' : 'var(--primary)'};">${escapeHtml(d.docStatus || '')}</span>
+                <span style="font-size:11.5px;font-weight:700;color:${showBalance ? 'var(--danger)' : 'var(--primary)'};">${escapeHtml(d.docStatus || '')}</span>
               </div>
               <div class="doc-meta en-num">
                 👤 ${escapeHtml(d.custName || 'ລູກຄ້າທົ່ວໄປ')}${d.custPhone ? ' • ' + escapeHtml(d.custPhone) : ''} • 📅 ${escapeHtml(d.docDate || '')}
@@ -3471,7 +3473,7 @@ function doPost(e) {
                 ${d.techName ? `<br>👷 ຊ່າງ: ${escapeHtml(d.techName)}` : ''}
               </div>
               <div class="doc-foot">
-                <div class="doc-amount en-num">${formatMoney(total, curr)}${balance > 0 ? ` <span style="font-size:11px;color:var(--danger);">(ຄ້າງ ${formatMoney(balance, curr)})</span>` : ''}</div>
+                <div class="doc-amount en-num">${formatMoney(total, curr)}${showBalance ? ` <span style="font-size:11px;color:var(--danger);">(ຄ້າງ ${formatMoney(balance, curr)})</span>` : ''}</div>
                 <div class="doc-actions">
                   <button type="button" class="btn btn-outline btn-sm" data-printdoc="${escapeHtml(d.id)}">🖨️</button>
                   <button type="button" class="btn btn-outline btn-sm" data-editdoc="${escapeHtml(d.id)}">ແກ້ໄຂ</button>
@@ -3504,6 +3506,8 @@ function doPost(e) {
 
         listEl.innerHTML = filtered.map(d => {
           const { total, balance } = computeDocTotals(d);
+          const isPaidDone = isDocFullyPaidStatus(d.docStatus);
+          const showBalance = !isPaidDone && balance > 0;
           const curr = d.currency || '₭';
           const badgeHtml = getDocTypeBadgeHtml(d.docType);
           const orderPeriodStr = d.docType === 'order' ? formatOrderPeriodText(d) : '';
@@ -3514,7 +3518,7 @@ function doPost(e) {
                   <span class="doc-id en-num">${escapeHtml(d.docNo || d.id)}</span>
                   ${badgeHtml}
                 </div>
-                <span style="font-size:11.5px;font-weight:700;color:var(--primary);">${escapeHtml(d.docStatus || '')}</span>
+                <span style="font-size:11.5px;font-weight:700;color:${showBalance ? 'var(--danger)' : 'var(--primary)'};">${escapeHtml(d.docStatus || '')}</span>
               </div>
               <div class="doc-meta en-num">
                 👤 ${escapeHtml(d.custName || '')}${d.custPhone ? ' • ' + escapeHtml(d.custPhone) : ''} • 📅 ${escapeHtml(d.docDate || '')}
@@ -3523,7 +3527,7 @@ function doPost(e) {
                 ${d.techName ? `<br>👷 ຊ່າງ: ${escapeHtml(d.techName)}` : ''}
               </div>
               <div class="doc-foot">
-                <div class="doc-amount en-num">${formatMoney(total, curr)}${balance > 0 ? ` <span style="font-size:11px;color:var(--danger);">(ຄ້າງ ${formatMoney(balance, curr)})</span>` : ''}</div>
+                <div class="doc-amount en-num">${formatMoney(total, curr)}${showBalance ? ` <span style="font-size:11px;color:var(--danger);">(ຄ້າງ ${formatMoney(balance, curr)})</span>` : ''}</div>
                 <div class="doc-actions">
                   <button type="button" class="btn btn-outline btn-sm" data-printdoc="${escapeHtml(d.id)}">🖨️ ບິນ</button>
                   <button type="button" class="btn btn-outline btn-sm" data-editdoc="${escapeHtml(d.id)}">ແກ້ໄຂ</button>
@@ -3622,7 +3626,7 @@ function doPost(e) {
             const curr = d.currency || '₭';
             const depCurr = d.depositCurrency || curr;
             const rate = parseNum(d.exchangeRate);
-            const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(d.docStatus || '').trim());
+            const isPaidDone = isDocFullyPaidStatus(d.docStatus);
 
             const totKip = toKipAmount(total, curr, rate);
             const depKip = toKipAmount(deposit, depCurr, rate);
@@ -3634,12 +3638,12 @@ function doPost(e) {
           });
 
           const listHtml = periodDocs.length
-            ? periodDocs.map((d, idx) => {
+              ? periodDocs.map((d, idx) => {
                 const { total, deposit } = computeDocTotals(d);
                 const curr = d.currency || '₭';
                 const depCurr = d.depositCurrency || curr;
                 const rate = parseNum(d.exchangeRate);
-                const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(d.docStatus || '').trim());
+                const isPaidDone = isDocFullyPaidStatus(d.docStatus);
                 const totKip = toKipAmount(total, curr, rate);
                 const depKip = toKipAmount(deposit, depCurr, rate);
                 const balKip = isPaidDone ? 0 : (totKip - depKip);
@@ -3723,7 +3727,7 @@ function doPost(e) {
             const curr = d.currency || '₭';
             const depCurr = d.depositCurrency || curr;
             const rate = parseNum(d.exchangeRate);
-            const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(d.docStatus || '').trim());
+            const isPaidDone = isDocFullyPaidStatus(d.docStatus);
             const totKip = toKipAmount(total, curr, rate);
             const depKip = toKipAmount(deposit, depCurr, rate);
             const balKip = isPaidDone ? 0 : (totKip - depKip);
@@ -3738,7 +3742,7 @@ function doPost(e) {
                 const curr = d.currency || '₭';
                 const depCurr = d.depositCurrency || curr;
                 const rate = parseNum(d.exchangeRate);
-                const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(d.docStatus || '').trim());
+                const isPaidDone = isDocFullyPaidStatus(d.docStatus);
                 const totKip = toKipAmount(total, curr, rate);
                 const depKip = toKipAmount(deposit, depCurr, rate);
                 const balKip = isPaidDone ? 0 : (totKip - depKip);
