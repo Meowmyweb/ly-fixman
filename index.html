@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>LY FIXMAN - ລະບົບຈັດການຮ້ານ ly fixman </title>
+  <title>LY FIXMAN - ລະບົບຈັດການຮ້ານສ້ອມແປງ</title>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <style>
@@ -640,10 +640,24 @@
       background: #ffffff;
       border: 1px solid #d5e2da;
       border-radius: 16px;
-      padding: 16px 15px;
+      padding: 16px 16px;
       color: #18201c;
       box-shadow: 0 6px 24px rgba(15, 45, 32, 0.06);
       max-width: 100%;
+    }
+
+    .report-page-card {
+      background: #ffffff;
+      border: 1px solid #d5e2da;
+      border-radius: 16px;
+      padding: 16px 16px;
+      color: #18201c;
+      box-shadow: 0 6px 24px rgba(15, 45, 32, 0.06);
+      margin-bottom: 14px;
+    }
+
+    .report-page-card:last-child {
+      margin-bottom: 0;
     }
 
     .report-top-banner {
@@ -653,7 +667,7 @@
       gap: 10px;
       padding-bottom: 10px;
       border-bottom: 2px solid var(--gold);
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .report-brand-left {
@@ -686,10 +700,10 @@
     }
 
     .report-shop-name {
-      font-size: 16px;
+      font-size: 16.5px;
       font-weight: 700;
       color: var(--primary);
-      line-height: 1.2;
+      line-height: 1.25;
       text-align: left;
     }
 
@@ -707,7 +721,7 @@
       color: var(--muted);
       line-height: 1.35;
       text-align: left;
-      margin-top: 1px;
+      margin-top: 2px;
     }
 
     .report-print-date {
@@ -723,54 +737,54 @@
       font-size: 15.5px;
       font-weight: 700;
       color: var(--primary);
-      margin: 6px 0 12px;
+      margin: 4px 0 11px;
       line-height: 1.3;
     }
 
-    .report-paper .summary-grid {
+    .report-page-card .summary-grid {
       gap: 9px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
-    .report-paper .stat-box {
-      border-radius: 14px;
-      padding: 11px 12px;
+    .report-page-card .stat-box {
+      border-radius: 13px;
+      padding: 10px 12px;
       box-shadow: none;
     }
 
-    .report-paper .stat-box::before {
+    .report-page-card .stat-box::before {
       display: none;
     }
 
-    .report-paper .stat-box.green {
+    .report-page-card .stat-box.green {
       background: #edf7f1;
       border: 1px solid #c6e4d2;
     }
 
-    .report-paper .stat-box.gold {
+    .report-page-card .stat-box.gold {
       background: #fcf8ea;
       border: 1px solid #efe0a8;
     }
 
-    .report-paper .stat-box.red {
+    .report-page-card .stat-box.red {
       background: #fdf0f1;
       border: 1px solid #f5ccd0;
     }
 
-    .report-paper .stat-box.blue {
+    .report-page-card .stat-box.blue {
       background: #edf5fc;
       border: 1px solid #c6e0f7;
     }
 
-    .report-paper .stat-label {
+    .report-page-card .stat-label {
       font-size: 11px;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
       line-height: 1.25;
       color: #5c6862;
     }
 
-    .report-paper .stat-val {
-      font-size: 15px;
+    .report-page-card .stat-val {
+      font-size: 15.5px;
       line-height: 1.25;
     }
 
@@ -778,13 +792,13 @@
       font-size: 13px;
       font-weight: 700;
       color: var(--primary);
-      padding-bottom: 6px;
+      padding-bottom: 5px;
       border-bottom: 1px solid #d5e2da;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .report-entry-item {
-      padding: 8px 2px;
+      padding: 7px 2px;
       border-bottom: 1px dashed #dce5df;
     }
 
@@ -800,6 +814,7 @@
       font-size: 12.5px;
       font-weight: 700;
       color: #18201c;
+      line-height: 1.35;
     }
 
     .report-entry-amt {
@@ -812,25 +827,92 @@
     .report-entry-meta {
       font-size: 11px;
       color: var(--muted);
-      line-height: 1.45;
+      line-height: 1.4;
       margin-top: 2px;
     }
 
-    .report-paper .signature-row {
-      gap: 16px;
-      margin-top: 20px;
+    .report-page-card .signature-row {
+      gap: 24px;
+      margin-top: 26px;
       font-size: 12px;
     }
 
-    .report-paper .sig-line {
-      height: 28px;
-      margin-bottom: 4px;
+    .report-page-card .sig-line {
+      height: 54px;
+      margin-bottom: 6px;
     }
 
     .report-sig-sub {
       font-size: 10.5px;
       color: var(--muted);
       margin-top: 2px;
+    }
+
+    .report-page-card.a4-export-sheet {
+      width: 794px !important;
+      max-width: 794px !important;
+      min-height: 1123px !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: space-between !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 32px 38px !important;
+      margin: 0 !important;
+    }
+
+    .report-page-card.a4-export-sheet .report-shop-name { font-size: 20px !important; }
+    .report-page-card.a4-export-sheet .report-tagline-txt { font-size: 13px !important; }
+    .report-page-card.a4-export-sheet .report-sub { font-size: 12px !important; }
+    .report-page-card.a4-export-sheet .report-print-date { font-size: 12px !important; }
+    .report-page-card.a4-export-sheet .report-main-title { font-size: 19px !important; margin: 8px 0 14px !important; }
+    .report-page-card.a4-export-sheet .stat-label { font-size: 13px !important; }
+    .report-page-card.a4-export-sheet .stat-val { font-size: 19px !important; }
+    .report-page-card.a4-export-sheet .report-list-heading { font-size: 15px !important; }
+    .report-page-card.a4-export-sheet .report-entry-top { font-size: 14px !important; }
+    .report-page-card.a4-export-sheet .report-entry-meta { font-size: 12.5px !important; }
+    .report-page-card.a4-export-sheet .signature-row { font-size: 14px !important; margin-top: 34px !important; }
+    .report-page-card.a4-export-sheet .sig-line { height: 64px !important; margin-bottom: 8px !important; }
+    .report-page-card.a4-export-sheet .report-sig-sub { font-size: 12px !important; }
+      line-height: 1.25;
+    }
+
+    .report-paper.compact-a4 .report-entry-meta {
+      font-size: 9.5px;
+      line-height: 1.25;
+    }
+
+    .report-paper.compact-a4 .signature-row {
+      margin-top: 10px;
+      font-size: 10.5px;
+    }
+
+    .report-paper.compact-a4 .sig-line {
+      height: 18px;
+    }
+
+    .report-paper.a4-export-sheet {
+      width: 794px !important;
+      max-width: 794px !important;
+      min-height: 1123px !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: space-between !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 26px 32px !important;
+    }
+
+    .report-paper.a4-export-sheet .summary-grid {
+      grid-template-columns: repeat(4, 1fr) !important;
+      gap: 8px !important;
+    }
+
+    .report-paper.a4-export-sheet .report-entries-wrap.two-col-a4 {
+      display: grid !important;
+      grid-template-columns: 1fr 1fr !important;
+      column-gap: 18px !important;
+      row-gap: 2px !important;
     }
 
     .bill-sheet {
@@ -1026,16 +1108,16 @@
     .signature-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 28px;
-      margin-top: 38px;
+      gap: 32px;
+      margin-top: 46px;
       text-align: center;
       font-size: 12px;
     }
 
     .sig-line {
       border-bottom: 1px dotted #64746d;
-      height: 36px;
-      margin-bottom: 6px;
+      height: 58px;
+      margin-bottom: 8px;
     }
 
     .bottom-nav {
@@ -1158,13 +1240,41 @@
       margin-bottom: 8px;
     }
 
+    @page {
+      size: A4 portrait;
+      margin: 10mm 12mm;
+    }
+
     @media print {
-      body { background: #fff; }
+      body { background: #fff !important; margin: 0; padding: 0; }
       .topbar, .bottom-nav, .toast, .modal-backdrop, #loginScreen, .no-print { display: none !important; }
-      .app-shell { max-width: 100%; box-shadow: none; padding-bottom: 0; background: #fff; }
-      .view-section { display: none !important; padding: 0; }
-      #view-printbill.active { display: block !important; }
-      .card { border: none; box-shadow: none; padding: 0; }
+      .app-shell { max-width: 100% !important; width: 100% !important; box-shadow: none !important; padding-bottom: 0 !important; background: #fff !important; margin: 0 !important; }
+      .view-section { display: none !important; padding: 0 !important; margin: 0 !important; }
+      #view-printbill.active, #view-reports.active { display: block !important; }
+      .card { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+      .report-page-card {
+        width: 100% !important;
+        max-width: 100% !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 4px 6px !important;
+        margin: 0 !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .report-page-card:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      .report-entry-item {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .report-page-card .signature-row {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
     }
   </style>
 </head>
@@ -1547,7 +1657,7 @@
       </section>
 
       <section id="view-reports" class="view-section">
-        <div class="card">
+        <div class="card no-print">
           <div class="type-switch" style="margin-bottom:10px;">
             <button type="button" class="type-btn active" id="btnRepTabFinance">💰 ລາຍງານຍອດເງິນ</button>
             <button type="button" class="type-btn" id="btnRepTabTech">👷 ຜົນງານຊ່າງສ້ອມ</button>
@@ -1578,39 +1688,15 @@
             </select>
           </div>
 
-          <button type="button" class="btn btn-primary btn-block" id="btnDownloadReportPng">📷 ດາວໂຫຼດບົດລາຍງານເປັນຮູບ PNG</button>
+          <div class="form-row" style="margin-bottom:0;">
+            <button type="button" class="btn btn-outline" id="btnPrintReportA4">🖨️ ສັ່ງພິມ A4</button>
+            <button type="button" class="btn btn-primary" id="btnDownloadReportPng">📷 ໂຫຼດຮູບ A4 (PNG)</button>
+          </div>
         </div>
 
-        <div id="reportCaptureArea" class="report-paper">
-          <div class="report-top-banner">
-            <div class="report-brand-left">
-              <div class="report-logo-box" id="repLogoBox">LY</div>
-              <div style="min-width:0;">
-                <div class="report-shop-name" id="repShopName">LY FIXMAN</div>
-                <div class="report-tagline-txt" id="repShopTagline">ວ່ອງໄວ ໝັ້ນໃຈ ບໍລິການດີ</div>
-                <div class="report-sub" id="repShopDetail">ລະບົບຈັດການຮ້ານສ້ອມແປງ</div>
-              </div>
-            </div>
-            <div class="report-print-date en-num" id="repPrintDateLabel">ວັນທີພິມ: -</div>
-          </div>
-
-          <div class="report-main-title en-num" id="repDocTitle">ບົດສະຫຼຸບຍອດປະຈຳເດືອນ</div>
-
+        <div id="reportCaptureArea">
           <div id="financeReportBody"></div>
           <div id="techReportBody" style="display:none;"></div>
-
-          <div class="signature-row">
-            <div>
-              <div style="font-weight:700;">ເຈົ້າຂອງຮ້ານ</div>
-              <div class="sig-line"></div>
-              <div class="report-sig-sub">(ລາຍເຊັນ ແລະ ປະທັບຕາ)</div>
-            </div>
-            <div>
-              <div style="font-weight:700;">ຜູ້ສະຫຼຸບ</div>
-              <div class="sig-line"></div>
-              <div class="report-sig-sub">(ລາຍເຊັນຜູ້ລາຍງານ)</div>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -3446,13 +3532,13 @@ function doPost(e) {
               </table>
             </div>
 
-            <div class="signature-row" style="margin-top:38px;">
+            <div class="signature-row" style="margin-top:46px;">
               <div>
-                <div class="sig-line"></div>
+                <div class="sig-line" style="height:58px;margin-bottom:8px;"></div>
                 <div style="font-weight:700;">ຜູ້ຮັບເງິນ / ຜູ້ຮັບເຄື່ອງ</div>
               </div>
               <div>
-                <div class="sig-line"></div>
+                <div class="sig-line" style="height:58px;margin-bottom:8px;"></div>
                 <div style="font-weight:700;">${sigRightLabel}</div>
               </div>
             </div>
@@ -3641,28 +3727,79 @@ function doPost(e) {
         const yVal = document.getElementById('repYearInput')?.value || String(now.getFullYear());
         const prefix = pType === 'month' ? mVal : String(yVal);
 
-        const titleEl = document.getElementById('repDocTitle');
-        const printDateEl = document.getElementById('repPrintDateLabel');
-        if (printDateEl) {
-          const dNow = new Date();
-          const pDate = `${String(dNow.getDate()).padStart(2, '0')}/${String(dNow.getMonth() + 1).padStart(2, '0')}/${dNow.getFullYear()}`;
-          printDateEl.textContent = `ວັນທີພິມ: ${pDate}`;
+        const dNow = new Date();
+        const pDate = `${String(dNow.getDate()).padStart(2, '0')}/${String(dNow.getMonth() + 1).padStart(2, '0')}/${dNow.getFullYear()}`;
+        const baseDocTitle = currentReportTab === 'finance'
+          ? (pType === 'month' ? `ບົດສະຫຼຸບຍອດປະຈຳເດືອນ (${mVal})` : `ບົດສະຫຼຸບຍອດປະຈຳປີ (${yVal})`)
+          : (pType === 'month' ? `ບົດສະຫຼຸບຜົນງານຊ່າງປະຈຳເດືອນ (${mVal})` : `ບົດສະຫຼຸບຜົນງານຊ່າງປະຈຳປີ (${yVal})`);
+
+        const shopName = shopInfo.name || 'LY FIXMAN';
+        const shopTagline = shopInfo.tagline || '';
+        const contactParts = [];
+        if (shopInfo.phone) contactParts.push(`📞 ${shopInfo.phone}`);
+        if (shopInfo.social) contactParts.push(`🌐 ${shopInfo.social}`);
+        const shopDetail = [shopInfo.address || '', contactParts.join(' • ')].filter(Boolean).join(' • ') || 'ລະບົບຈັດການຮ້ານສ້ອມແປງ';
+        const logoHtml = shopInfo.logoDataUrl
+          ? `<img src="${escapeHtml(shopInfo.logoDataUrl)}" alt="Logo" />`
+          : escapeHtml((shopInfo.logoText || 'LY').slice(0, 4));
+
+        function buildReportHeaderHtml(pageIndex, totalPages) {
+          const pageBadge = totalPages > 1 ? `<div style="font-weight:700;color:var(--primary);margin-top:2px;">ໜ້າ ${pageIndex} / ${totalPages}</div>` : '';
+          const titleSuffix = pageIndex > 1 ? ' (ຕໍ່)' : '';
+          return `
+            <div>
+              <div class="report-top-banner">
+                <div class="report-brand-left">
+                  <div class="report-logo-box">${logoHtml}</div>
+                  <div style="min-width:0;">
+                    <div class="report-shop-name">${escapeHtml(shopName)}</div>
+                    ${shopTagline ? `<div class="report-tagline-txt">${escapeHtml(shopTagline)}</div>` : ''}
+                    <div class="report-sub">${escapeHtml(shopDetail)}</div>
+                  </div>
+                </div>
+                <div class="report-print-date en-num">
+                  <div>ວັນທີພິມ: ${escapeHtml(pDate)}</div>
+                  ${pageBadge}
+                </div>
+              </div>
+              <div class="report-main-title en-num">${escapeHtml(baseDocTitle)}${titleSuffix}</div>
+            </div>
+          `;
         }
-        if (titleEl) {
-          if (currentReportTab === 'finance') {
-            titleEl.textContent = pType === 'month'
-              ? `ບົດສະຫຼຸບຍອດປະຈຳເດືອນ (${mVal})`
-              : `ບົດສະຫຼຸບຍອດປະຈຳປີ (${yVal})`;
-          } else {
-            titleEl.textContent = pType === 'month'
-              ? `ບົດສະຫຼຸບຜົນງານຊ່າງປະຈຳເດືອນ (${mVal})`
-              : `ບົດສະຫຼຸບຜົນງານຊ່າງປະຈຳປີ (${yVal})`;
+
+        function buildSignatureHtml() {
+          return `
+            <div class="signature-row">
+              <div>
+                <div style="font-weight:700;">ເຈົ້າຂອງຮ້ານ</div>
+                <div class="sig-line"></div>
+                <div class="report-sig-sub">(ລາຍເຊັນ ແລະ ປະທັບຕາ)</div>
+              </div>
+              <div>
+                <div style="font-weight:700;">ຜູ້ສະຫຼຸບ</div>
+                <div class="sig-line"></div>
+                <div class="report-sig-sub">(ລາຍເຊັນຜູ້ລາຍງານ)</div>
+              </div>
+            </div>
+          `;
+        }
+
+        function paginateEntries(entries) {
+          const FIRST_PAGE_MAX = 8;
+          const NEXT_PAGE_MAX = 12;
+          if (!entries.length) return [[]];
+          const pages = [];
+          pages.push(entries.slice(0, FIRST_PAGE_MAX));
+          let cursor = FIRST_PAGE_MAX;
+          while (cursor < entries.length) {
+            pages.push(entries.slice(cursor, cursor + NEXT_PAGE_MAX));
+            cursor += NEXT_PAGE_MAX;
           }
+          return pages;
         }
 
         const finBody = document.getElementById('financeReportBody');
         const techBody = document.getElementById('techReportBody');
-
         const periodDocs = docs.filter(d => matchesPeriodPrefix(d, prefix));
 
         function formatReportDateDmy(doc) {
@@ -3703,77 +3840,97 @@ function doPost(e) {
             if (balKip > 0) sumBalanceKip += balKip;
           });
 
-          const listHtml = periodDocs.length
-              ? periodDocs.map((d, idx) => {
-                const { total, deposit } = computeDocTotals(d);
-                const curr = d.currency || '₭';
-                const depCurr = d.depositCurrency || curr;
-                const rate = parseNum(d.exchangeRate);
-                const isPaidDone = isDocFullyPaidStatus(d.docStatus);
-                const totKip = toKipAmount(total, curr, rate);
-                const depKip = toKipAmount(deposit, depCurr, rate);
-                const balKip = isPaidDone ? 0 : (totKip - depKip);
+          const summaryGridHtml = `
+            <div class="summary-grid">
+              <div class="stat-box green">
+                <div class="stat-label">${pType === 'month' ? 'ຍອດໃນເດືອນ' : 'ຍອດໃນປີ'}</div>
+                <div class="stat-val en-num">${formatMoney(sumMonthKip, '₭')}</div>
+              </div>
+              <div class="stat-box gold">
+                <div class="stat-label">ຍອດມັດຈຳ</div>
+                <div class="stat-val en-num">${formatMoney(sumDepositKip, '₭')}</div>
+              </div>
+              <div class="stat-box red">
+                <div class="stat-label">ຍອດຄ້າງຊຳລະ</div>
+                <div class="stat-val en-num">${formatMoney(sumBalanceKip, '₭')}</div>
+              </div>
+              <div class="stat-box blue">
+                <div class="stat-label">ຍອດລວມທັງປີ</div>
+                <div class="stat-val en-num">${formatMoney(sumYearKip, '₭')}</div>
+              </div>
+            </div>
+          `;
 
-                const typeLabel = getDocTypeLabel(d.docType);
-                const orderPeriodStr = d.docType === 'order' ? formatOrderPeriodText(d) : '';
-                const itemNames = Array.isArray(d.items) && d.items.length
-                  ? d.items.map(it => it.name).filter(Boolean).join(', ') || '-'
-                  : '-';
-
-                const machineParts = [];
-                if (orderPeriodStr) machineParts.push(`ໄລຍະສັ່ງ: ${escapeHtml(orderPeriodStr)}`);
-                if (d.deviceModel) machineParts.push(`ເຄື່ອງ: ${escapeHtml(d.deviceModel)}`);
-                if (d.serialNo) machineParts.push(`S/N: ${escapeHtml(d.serialNo)}`);
-                machineParts.push(`ລາຍການ: ${escapeHtml(itemNames)}`);
-
-                const extraParts = [
-                  `ມັດຈຳ: <span class="en-num">${escapeHtml(formatMoney(depKip, '₭'))}</span>`,
-                  `ຄ້າງຊຳລະ: <span class="en-num" style="color:${balKip > 0 ? 'var(--danger)' : 'var(--primary)'};font-weight:700;">${escapeHtml(formatMoney(balKip, '₭'))}</span>`
-                ];
-                if (d.techName) {
-                  extraParts.push(`ຊ່າງ: ${escapeHtml(d.techName)}`);
-                }
-
-                return `
-                  <div class="report-entry-item">
-                    <div class="report-entry-top">
-                      <span class="en-num">${idx + 1}. [${escapeHtml(d.docNo || d.id)}] ${escapeHtml(d.custName || 'ລູກຄ້າທົ່ວໄປ')} (${escapeHtml(typeLabel)})</span>
-                      <span class="report-entry-amt en-num">${escapeHtml(formatMoney(totKip, '₭'))}</span>
-                    </div>
-                    <div class="report-entry-meta">
-                      ວັນທີ: <span class="en-num">${escapeHtml(formatReportDateDmy(d))}</span> • ${machineParts.join(' / ')}
-                    </div>
-                    <div class="report-entry-meta">
-                      ${extraParts.join(' • ')}
-                    </div>
-                  </div>
-                `;
-              }).join('')
-            : `<div class="empty-state" style="padding:14px;">ບໍ່ມີຂໍ້ມູນໃນຊ່ວງເວລານີ້</div>`;
+          const indexedDocs = periodDocs.map((d, idx) => ({ d, num: idx + 1 }));
+          const pages = paginateEntries(indexedDocs);
+          const totalPages = pages.length;
 
           if (finBody) {
-            finBody.innerHTML = `
-              <div class="summary-grid">
-                <div class="stat-box green">
-                  <div class="stat-label">${pType === 'month' ? 'ຍອດໃນເດືອນ' : 'ຍອດໃນປີ'}</div>
-                  <div class="stat-val en-num">${formatMoney(sumMonthKip, '₭')}</div>
+            finBody.innerHTML = pages.map((pageItems, pIdx) => {
+              const pageNo = pIdx + 1;
+              const isFirst = pageNo === 1;
+              const isLast = pageNo === totalPages;
+
+              const itemsHtml = pageItems.length
+                ? pageItems.map(({ d, num }) => {
+                    const { total, deposit } = computeDocTotals(d);
+                    const curr = d.currency || '₭';
+                    const depCurr = d.depositCurrency || curr;
+                    const rate = parseNum(d.exchangeRate);
+                    const isPaidDone = isDocFullyPaidStatus(d.docStatus);
+                    const totKip = toKipAmount(total, curr, rate);
+                    const depKip = toKipAmount(deposit, depCurr, rate);
+                    const balKip = isPaidDone ? 0 : (totKip - depKip);
+
+                    const typeLabel = getDocTypeLabel(d.docType);
+                    const orderPeriodStr = d.docType === 'order' ? formatOrderPeriodText(d) : '';
+                    const itemNames = Array.isArray(d.items) && d.items.length
+                      ? d.items.map(it => it.name).filter(Boolean).join(', ') || '-'
+                      : '-';
+
+                    const machineParts = [];
+                    if (orderPeriodStr) machineParts.push(`ໄລຍະສັ່ງ: ${escapeHtml(orderPeriodStr)}`);
+                    if (d.deviceModel) machineParts.push(`ເຄື່ອງ: ${escapeHtml(d.deviceModel)}`);
+                    if (d.serialNo) machineParts.push(`S/N: ${escapeHtml(d.serialNo)}`);
+                    machineParts.push(`ລາຍການ: ${escapeHtml(itemNames)}`);
+
+                    const extraParts = [
+                      `ມັດຈຳ: <span class="en-num">${escapeHtml(formatMoney(depKip, '₭'))}</span>`,
+                      `ຄ້າງຊຳລະ: <span class="en-num" style="color:${balKip > 0 ? 'var(--danger)' : 'var(--primary)'};font-weight:700;">${escapeHtml(formatMoney(balKip, '₭'))}</span>`
+                    ];
+                    if (d.techName) {
+                      extraParts.push(`ຊ່າງ: ${escapeHtml(d.techName)}`);
+                    }
+
+                    return `
+                      <div class="report-entry-item">
+                        <div class="report-entry-top">
+                          <span class="en-num">${num}. [${escapeHtml(d.docNo || d.id)}] ${escapeHtml(d.custName || 'ລູກຄ້າທົ່ວໄປ')} (${escapeHtml(typeLabel)})</span>
+                          <span class="report-entry-amt en-num">${escapeHtml(formatMoney(totKip, '₭'))}</span>
+                        </div>
+                        <div class="report-entry-meta">
+                          ວັນທີ: <span class="en-num">${escapeHtml(formatReportDateDmy(d))}</span> • ${machineParts.join(' / ')}
+                        </div>
+                        <div class="report-entry-meta">
+                          ${extraParts.join(' • ')}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')
+                : `<div class="empty-state" style="padding:14px;">ບໍ່ມີຂໍ້ມູນໃນຊ່ວງເວລານີ້</div>`;
+
+              return `
+                <div class="report-page-card">
+                  <div>
+                    ${buildReportHeaderHtml(pageNo, totalPages)}
+                    ${isFirst ? summaryGridHtml : ''}
+                    <div class="report-list-heading">ລາຍການບັນທຶກທີ່ມີຢູ່ໃນລະບົບ (${periodDocs.length} ລາຍການ)${totalPages > 1 ? ` — ໃບທີ ${pageNo}` : ''}:</div>
+                    <div>${itemsHtml}</div>
+                  </div>
+                  ${isLast ? buildSignatureHtml() : ''}
                 </div>
-                <div class="stat-box gold">
-                  <div class="stat-label">ຍອດມັດຈຳ</div>
-                  <div class="stat-val en-num">${formatMoney(sumDepositKip, '₭')}</div>
-                </div>
-                <div class="stat-box red">
-                  <div class="stat-label">ຍອດຄ້າງຊຳລະ</div>
-                  <div class="stat-val en-num">${formatMoney(sumBalanceKip, '₭')}</div>
-                </div>
-                <div class="stat-box blue">
-                  <div class="stat-label">ຍອດລວມທັງປີ</div>
-                  <div class="stat-val en-num">${formatMoney(sumYearKip, '₭')}</div>
-                </div>
-              </div>
-              <div class="report-list-heading">ລາຍການບັນທຶກທີ່ມີຢູ່ໃນລະບົບ:</div>
-              <div>${listHtml}</div>
-            `;
+              `;
+            }).join('');
           }
         } else {
           if (finBody) finBody.style.display = 'none';
@@ -3802,60 +3959,80 @@ function doPost(e) {
             if (balKip > 0) techBalanceKip += balKip;
           });
 
-          const tListHtml = techFiltered.length
-            ? techFiltered.map((d, idx) => {
-                const { total, deposit } = computeDocTotals(d);
-                const curr = d.currency || '₭';
-                const depCurr = d.depositCurrency || curr;
-                const rate = parseNum(d.exchangeRate);
-                const isPaidDone = isDocFullyPaidStatus(d.docStatus);
-                const totKip = toKipAmount(total, curr, rate);
-                const depKip = toKipAmount(deposit, depCurr, rate);
-                const balKip = isPaidDone ? 0 : (totKip - depKip);
-                const itemNames = Array.isArray(d.items) && d.items.length
-                  ? d.items.map(it => it.name).filter(Boolean).join(', ') || '-'
-                  : '-';
+          const techSummaryGridHtml = `
+            <div class="summary-grid">
+              <div class="stat-box green">
+                <div class="stat-label">ຍອດຜົນງານຊ່າງ</div>
+                <div class="stat-val en-num">${formatMoney(techTotalKip, '₭')}</div>
+              </div>
+              <div class="stat-box gold">
+                <div class="stat-label">ຍອດມັດຈຳ</div>
+                <div class="stat-val en-num">${formatMoney(techDepositKip, '₭')}</div>
+              </div>
+              <div class="stat-box red">
+                <div class="stat-label">ຍອດຄ້າງຊຳລະ</div>
+                <div class="stat-val en-num">${formatMoney(techBalanceKip, '₭')}</div>
+              </div>
+              <div class="stat-box blue">
+                <div class="stat-label">ຈຳນວນວຽກສ້ອມ</div>
+                <div class="stat-val en-num">${techFiltered.length} ງານ</div>
+              </div>
+            </div>
+          `;
 
-                return `
-                  <div class="report-entry-item">
-                    <div class="report-entry-top">
-                      <span class="en-num">${idx + 1}. [${escapeHtml(d.docNo || d.id)}] ${escapeHtml(d.custName || 'ລູກຄ້າທົ່ວໄປ')} (ຊ່າງ: ${escapeHtml(d.techName || '-')})</span>
-                      <span class="report-entry-amt en-num">${escapeHtml(formatMoney(totKip, '₭'))}</span>
-                    </div>
-                    <div class="report-entry-meta">
-                      ວັນທີ: <span class="en-num">${escapeHtml(formatReportDateDmy(d))}</span>${d.deviceModel ? ` • ເຄື່ອງ: ${escapeHtml(d.deviceModel)}` : ''}${d.serialNo ? ` / S/N: ${escapeHtml(d.serialNo)}` : ''} • ລາຍການ: ${escapeHtml(itemNames)}
-                    </div>
-                    <div class="report-entry-meta">
-                      ມັດຈຳ: <span class="en-num">${escapeHtml(formatMoney(depKip, '₭'))}</span> • ຄ້າງຊຳລະ: <span class="en-num" style="color:${balKip > 0 ? 'var(--danger)' : 'var(--primary)'};font-weight:700;">${escapeHtml(formatMoney(balKip, '₭'))}</span>
-                    </div>
-                  </div>
-                `;
-              }).join('')
-            : `<div class="empty-state" style="padding:14px;">ບໍ່ມີຜົນງານຊ່າງໃນຊ່ວງເວລານີ້</div>`;
+          const indexedTech = techFiltered.map((d, idx) => ({ d, num: idx + 1 }));
+          const tPages = paginateEntries(indexedTech);
+          const totalTPages = tPages.length;
 
           if (techBody) {
-            techBody.innerHTML = `
-              <div class="summary-grid">
-                <div class="stat-box green">
-                  <div class="stat-label">ຍອດຜົນງານຊ່າງ</div>
-                  <div class="stat-val en-num">${formatMoney(techTotalKip, '₭')}</div>
+            techBody.innerHTML = tPages.map((pageItems, pIdx) => {
+              const pageNo = pIdx + 1;
+              const isFirst = pageNo === 1;
+              const isLast = pageNo === totalTPages;
+
+              const itemsHtml = pageItems.length
+                ? pageItems.map(({ d, num }) => {
+                    const { total, deposit } = computeDocTotals(d);
+                    const curr = d.currency || '₭';
+                    const depCurr = d.depositCurrency || curr;
+                    const rate = parseNum(d.exchangeRate);
+                    const isPaidDone = isDocFullyPaidStatus(d.docStatus);
+                    const totKip = toKipAmount(total, curr, rate);
+                    const depKip = toKipAmount(deposit, depCurr, rate);
+                    const balKip = isPaidDone ? 0 : (totKip - depKip);
+                    const itemNames = Array.isArray(d.items) && d.items.length
+                      ? d.items.map(it => it.name).filter(Boolean).join(', ') || '-'
+                      : '-';
+
+                    return `
+                      <div class="report-entry-item">
+                        <div class="report-entry-top">
+                          <span class="en-num">${num}. [${escapeHtml(d.docNo || d.id)}] ${escapeHtml(d.custName || 'ລູກຄ້າທົ່ວໄປ')} (ຊ່າງ: ${escapeHtml(d.techName || '-')})</span>
+                          <span class="report-entry-amt en-num">${escapeHtml(formatMoney(totKip, '₭'))}</span>
+                        </div>
+                        <div class="report-entry-meta">
+                          ວັນທີ: <span class="en-num">${escapeHtml(formatReportDateDmy(d))}</span>${d.deviceModel ? ` • ເຄື່ອງ: ${escapeHtml(d.deviceModel)}` : ''}${d.serialNo ? ` / S/N: ${escapeHtml(d.serialNo)}` : ''} • ລາຍການ: ${escapeHtml(itemNames)}
+                        </div>
+                        <div class="report-entry-meta">
+                          ມັດຈຳ: <span class="en-num">${escapeHtml(formatMoney(depKip, '₭'))}</span> • ຄ້າງຊຳລະ: <span class="en-num" style="color:${balKip > 0 ? 'var(--danger)' : 'var(--primary)'};font-weight:700;">${escapeHtml(formatMoney(balKip, '₭'))}</span>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')
+                : `<div class="empty-state" style="padding:14px;">ບໍ່ມີຜົນງານຊ່າງໃນຊ່ວງເວລານີ້</div>`;
+
+              return `
+                <div class="report-page-card">
+                  <div>
+                    ${buildReportHeaderHtml(pageNo, totalTPages)}
+                    ${isFirst ? techSummaryGridHtml : ''}
+                    <div class="report-list-heading">ລາຍການບັນທຶກທີ່ມີຢູ່ໃນລະບົບ (${techFiltered.length} ລາຍການ)${totalTPages > 1 ? ` — ໃບທີ ${pageNo}` : ''}:</div>
+                    <div>${itemsHtml}</div>
+                  </div>
+                  ${isLast ? buildSignatureHtml() : ''}
                 </div>
-                <div class="stat-box gold">
-                  <div class="stat-label">ຍອດມັດຈຳ</div>
-                  <div class="stat-val en-num">${formatMoney(techDepositKip, '₭')}</div>
-                </div>
-                <div class="stat-box red">
-                  <div class="stat-label">ຍອດຄ້າງຊຳລະ</div>
-                  <div class="stat-val en-num">${formatMoney(techBalanceKip, '₭')}</div>
-                </div>
-                <div class="stat-box blue">
-                  <div class="stat-label">ຈຳນວນວຽກສ້ອມ</div>
-                  <div class="stat-val en-num">${techFiltered.length} ງານ</div>
-                </div>
-              </div>
-              <div class="report-list-heading">ລາຍການບັນທຶກທີ່ມີຢູ່ໃນລະບົບ:</div>
-              <div>${tListHtml}</div>
-            `;
+              `;
+            }).join('');
           }
         }
       }
@@ -3938,12 +4115,55 @@ function doPost(e) {
         showToast('ບັນທຶກຂໍ້ມູນຝ່າຍຊ່າງແລ້ວ');
       }
 
-      function downloadElementAsPng(elementId, filenamePrefix) {
+      function printReportFitA4() {
+        window.print();
+      }
+
+      async function downloadElementAsPng(elementId, filenamePrefix) {
         const el = document.getElementById(elementId);
         if (!el || typeof html2canvas !== 'function') {
           showToast('ບໍ່ສາມາດສ້າງຮູບພາບໄດ້');
           return;
         }
+        const dateStr = new Date().toISOString().slice(0, 10);
+
+        if (elementId === 'reportCaptureArea') {
+          const activeContainer = currentReportTab === 'finance'
+            ? document.getElementById('financeReportBody')
+            : document.getElementById('techReportBody');
+          const pageCards = activeContainer ? Array.from(activeContainer.querySelectorAll('.report-page-card')) : [];
+          if (!pageCards.length) {
+            showToast('ບໍ່ມີຂໍ້ມູນສຳລັບດາວໂຫຼດ');
+            return;
+          }
+          showToast(`ກຳລັງສ້າງຮູບ A4 (${pageCards.length} ໃບ)...`);
+          try {
+            for (let i = 0; i < pageCards.length; i++) {
+              const card = pageCards[i];
+              card.classList.add('a4-export-sheet');
+              const canvas = await html2canvas(card, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff'
+              });
+              card.classList.remove('a4-export-sheet');
+              const link = document.createElement('a');
+              const pageSuffix = pageCards.length > 1 ? `_Page${i + 1}` : '';
+              link.download = `${filenamePrefix}_${dateStr}${pageSuffix}.png`;
+              link.href = canvas.toDataURL('image/png');
+              link.click();
+              if (i < pageCards.length - 1) {
+                await new Promise(r => setTimeout(r, 350));
+              }
+            }
+            showToast(`ດາວໂຫຼດຮູບ A4 ຄົບ ${pageCards.length} ໃບສຳເລັດ!`);
+          } catch (err) {
+            pageCards.forEach(c => c.classList.remove('a4-export-sheet'));
+            showToast('ເກີດຂໍ້ຜິດພາດໃນການສ້າງຮູບ');
+          }
+          return;
+        }
+
         showToast('ກຳລັງສ້າງຮູບພາບ PNG...');
         html2canvas(el, {
           scale: 2,
@@ -3951,7 +4171,7 @@ function doPost(e) {
           backgroundColor: '#ffffff'
         }).then(canvas => {
           const link = document.createElement('a');
-          link.download = `${filenamePrefix}_${new Date().toISOString().slice(0, 10)}.png`;
+          link.download = `${filenamePrefix}_${dateStr}.png`;
           link.href = canvas.toDataURL('image/png');
           link.click();
           showToast('ດາວໂຫຼດຮູບ PNG ສຳເລັດ!');
@@ -4219,6 +4439,8 @@ function doPost(e) {
           document.getElementById(id)?.addEventListener('change', renderReports);
           document.getElementById(id)?.addEventListener('input', renderReports);
         });
+
+        document.getElementById('btnPrintReportA4')?.addEventListener('click', printReportFitA4);
 
         document.getElementById('btnDownloadReportPng')?.addEventListener('click', () => {
           downloadElementAsPng('reportCaptureArea', currentReportTab === 'finance' ? 'LY_FIXMAN_Report' : 'LY_FIXMAN_TechReport');
