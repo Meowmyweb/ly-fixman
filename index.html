@@ -2263,7 +2263,12 @@ function doPost(e) {
       }
 
       function logoutToLoginScreen() {
+        currentSession.isLoggedIn = false;
+        saveLocalData();
         populateLoginAccountOptions();
+        applySessionUI();
+      }
+
       function isDocFullyPaidStatus(statusStr) {
         const s = String(statusStr || '').replace(/\s+/g, '').trim();
         return s.includes('ຈ່າຍຄົບ') || s.includes('ສົ່ງມອບ') || s === 'ສຳເລັດແລ້ວ';
