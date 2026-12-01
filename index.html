@@ -1346,6 +1346,7 @@
                 <option value="ລໍຖ້າອາໄຫຼ່">ລໍຖ້າອາໄຫຼ່</option>
                 <option value="ກຳລັງສັ່ງເຄື່ອງ">ກຳລັງສັ່ງເຄື່ອງ</option>
                 <option value="ສຳເລັດແລ້ວ">ສຳເລັດແລ້ວ</option>
+                <option value="ສົ່ງມອບແລ້ວ">ສົ່ງມອບແລ້ວ</option>
                 <option value="ຈ່າຍຄົບແລ້ວ">ຈ່າຍຄົບແລ້ວ</option>
                 <option value="ຄ້າງຊຳລະ">ຄ້າງຊຳລະ</option>
               </select>
@@ -2272,7 +2273,8 @@ function doPost(e) {
         const items = Array.isArray(doc.items) ? doc.items : [];
         const total = items.reduce((sum, it) => sum + parseNum(it.qty) * parseNum(it.price), 0);
         const deposit = parseNum(doc.deposit);
-        const balance = total - deposit;
+        const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(doc.docStatus || '').trim());
+        const balance = isPaidDone ? 0 : (total - deposit);
         return { total, deposit, balance };
       }
 
@@ -2897,6 +2899,8 @@ function doPost(e) {
         const curr = document.getElementById('fCurrency')?.value || '₭';
         const depCurr = document.getElementById('fDepositCurrency')?.value || curr;
         const rate = parseNum(document.getElementById('fExchangeRate')?.value);
+        const statusVal = document.getElementById('fDocStatus')?.value || '';
+        const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(statusVal);
 
         const exWrap = document.getElementById('exchangeRateWrap');
         const exInfo = document.getElementById('exchangeRateInfoLine');
@@ -2917,7 +2921,7 @@ function doPost(e) {
           }
         }
 
-        const balance = total - depositInMainCurr;
+        const balance = isPaidDone ? 0 : (total - depositInMainCurr);
 
         const totalEl = document.getElementById('fTotal');
         const balEl = document.getElementById('fBalance');
@@ -2951,7 +2955,7 @@ function doPost(e) {
           if (curr !== '₭' || depCurr !== '₭') {
             const totKip = toKipAmount(total, curr, rate);
             const depKip = toKipAmount(depositRaw, depCurr, rate);
-            const balKip = totKip - depKip;
+            const balKip = isPaidDone ? 0 : (totKip - depKip);
             kipBox.textContent = `ສະຫຼຸບເງິນກີບ: ລວມ ${formatMoney(totKip, '₭')} | ມັດຈຳ ${formatMoney(depKip, '₭')} | ຄ້າງ ${formatMoney(balKip, '₭')}`;
           } else {
             kipBox.textContent = '';
@@ -3092,13 +3096,14 @@ function doPost(e) {
         const itemsToSave = cleanedItems.length ? cleanedItems : [{ name: 'ບໍລິການ', qty: 1, price: 0 }];
         const total = itemsToSave.reduce((s, it) => s + it.qty * it.price, 0);
         const deposit = parseNum(document.getElementById('fDeposit')?.value);
+        const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(docStatus);
 
         let depositInMain = deposit;
         if (depositCurrency !== currency) {
           const depKip = toKipAmount(deposit, depositCurrency, exchangeRate);
           depositInMain = currency === '₭' ? depKip : (exchangeRate > 0 ? depKip / exchangeRate : 0);
         }
-        const balance = total - depositInMain;
+        const balance = isPaidDone ? 0 : (total - depositInMain);
 
         const docObj = {
           id: editingId || ('doc_' + Date.now()),
@@ -3216,10 +3221,11 @@ function doPost(e) {
         const depCurr = doc.depositCurrency || curr;
         const rate = parseNum(doc.exchangeRate);
         const { total, deposit } = computeDocTotals(doc);
+        const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(doc.docStatus || '').trim());
 
         const totalKip = toKipAmount(total, curr, rate);
         const depositKip = toKipAmount(deposit, depCurr, rate);
-        const balanceKip = totalKip - depositKip;
+        const balanceKip = isPaidDone ? 0 : (totalKip - depositKip);
 
         let depositInMain = deposit;
         if (depCurr !== curr) {
@@ -3231,7 +3237,7 @@ function doPost(e) {
             depositInMain = 0;
           }
         }
-        const balance = total - depositInMain;
+        const balance = isPaidDone ? 0 : (total - depositInMain);
 
         let totalOther = 0;
         let depositOther = 0;
@@ -3403,10 +3409,11 @@ function doPost(e) {
           const curr = d.currency || '₭';
           const depCurr = d.depositCurrency || curr;
           const rate = parseNum(d.exchangeRate);
+          const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(d.docStatus || '').trim());
 
           const totKip = toKipAmount(total, curr, rate);
           const depKip = toKipAmount(deposit, depCurr, rate);
-          const balKip = totKip - depKip;
+          const balKip = isPaidDone ? 0 : (totKip - depKip);
 
           depositKip += depKip;
           if (balKip > 0) balanceKip += balKip;
@@ -3615,10 +3622,11 @@ function doPost(e) {
             const curr = d.currency || '₭';
             const depCurr = d.depositCurrency || curr;
             const rate = parseNum(d.exchangeRate);
+            const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(d.docStatus || '').trim());
 
             const totKip = toKipAmount(total, curr, rate);
             const depKip = toKipAmount(deposit, depCurr, rate);
-            const balKip = totKip - depKip;
+            const balKip = isPaidDone ? 0 : (totKip - depKip);
 
             sumMonthKip += totKip;
             sumDepositKip += depKip;
@@ -3631,9 +3639,10 @@ function doPost(e) {
                 const curr = d.currency || '₭';
                 const depCurr = d.depositCurrency || curr;
                 const rate = parseNum(d.exchangeRate);
+                const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(d.docStatus || '').trim());
                 const totKip = toKipAmount(total, curr, rate);
                 const depKip = toKipAmount(deposit, depCurr, rate);
-                const balKip = totKip - depKip;
+                const balKip = isPaidDone ? 0 : (totKip - depKip);
 
                 const typeLabel = getDocTypeLabel(d.docType);
                 const orderPeriodStr = d.docType === 'order' ? formatOrderPeriodText(d) : '';
@@ -3714,9 +3723,10 @@ function doPost(e) {
             const curr = d.currency || '₭';
             const depCurr = d.depositCurrency || curr;
             const rate = parseNum(d.exchangeRate);
+            const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(d.docStatus || '').trim());
             const totKip = toKipAmount(total, curr, rate);
             const depKip = toKipAmount(deposit, depCurr, rate);
-            const balKip = totKip - depKip;
+            const balKip = isPaidDone ? 0 : (totKip - depKip);
             techTotalKip += totKip;
             techDepositKip += depKip;
             if (balKip > 0) techBalanceKip += balKip;
@@ -3728,9 +3738,10 @@ function doPost(e) {
                 const curr = d.currency || '₭';
                 const depCurr = d.depositCurrency || curr;
                 const rate = parseNum(d.exchangeRate);
+                const isPaidDone = ['ຈ່າຍຄົບແລ້ວ', 'ສົ່ງມອບແລ້ວ'].includes(String(d.docStatus || '').trim());
                 const totKip = toKipAmount(total, curr, rate);
                 const depKip = toKipAmount(deposit, depCurr, rate);
-                const balKip = totKip - depKip;
+                const balKip = isPaidDone ? 0 : (totKip - depKip);
                 const itemNames = Array.isArray(d.items) && d.items.length
                   ? d.items.map(it => it.name).filter(Boolean).join(', ') || '-'
                   : '-';
@@ -4104,7 +4115,7 @@ function doPost(e) {
           recalcTotals();
         });
 
-        ['fCurrency', 'fDepositCurrency', 'fExchangeRate', 'fDeposit'].forEach(id => {
+        ['fCurrency', 'fDepositCurrency', 'fExchangeRate', 'fDeposit', 'fDocStatus'].forEach(id => {
           document.getElementById(id)?.addEventListener('input', recalcTotals);
           document.getElementById(id)?.addEventListener('change', recalcTotals);
         });
