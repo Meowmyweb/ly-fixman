@@ -1851,6 +1851,7 @@
             <button type="button" class="btn btn-outline btn-sm" id="btnPullData">⬇️ ດຶງຂໍ້ມູນ</button>
             <button type="button" class="btn btn-outline btn-sm" id="btnPushData">⬆️ ສົ່ງຂໍ້ມູນ</button>
           </div>
+          <button type="button" class="btn btn-danger btn-sm btn-block" id="btnForceClearLocalCache" style="margin-bottom:8px;">🧹 ລ້າງ Cache ຂໍ້ມູນເກົ່າໃນເຄື່ອງ & ດຶງໃໝ່</button>
           <button type="button" class="btn btn-outline btn-sm btn-block" id="btnCopyStaffLink" style="margin-bottom:10px;">🔗 ຄັດລອກລິ້ງແຊໃຫ້ພະນັກງານ</button>
 
           <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px;">ໂຄດສຳລັບວາງໃນ Google Apps Script (`Code.gs`):</div>
@@ -2558,6 +2559,7 @@ function doPost(e) {
         if (!doc || typeof doc !== 'object') return '';
         const candidate = doc.docDate || doc.date || doc.createdAt || '';
         const iso = normalizeAnyDateToIso(candidate);
+        if (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
         if (iso) return iso;
         if (doc.updatedAt) {
           const dt = new Date(Number(doc.updatedAt));
@@ -2576,8 +2578,17 @@ function doPost(e) {
         if (prefix.length === 4 && rawDate.includes(prefix)) return true;
         if (prefix.length === 7) {
           const [py, pm] = prefix.split('-');
-          const dmyPrefix = `${pm}/${py}`;
-          if (rawDate.endsWith(dmyPrefix) || rawDate.endsWith(`${pm}-${py}`)) return true;
+          const dmySlash = `/${pm}/${py}`;
+          const dmyDash = `-${pm}-${py}`;
+          const ymdSlash = `${py}/${pm}/`;
+          if (
+            rawDate.endsWith(dmySlash) ||
+            rawDate.endsWith(dmyDash) ||
+            rawDate.includes(ymdSlash) ||
+            rawDate.includes(`${py}-${pm}-`)
+          ) {
+            return true;
+          }
         }
         return false;
       }
@@ -4303,48 +4314,36 @@ function doPost(e) {
         if (!payload) return;
         const list = Array.isArray(payload) ? payload : (Array.isArray(payload.data) ? payload.data : []);
         const newOrUpdatedDocs = [];
+        const hasRemoteDataArray = Array.isArray(payload) || Array.isArray(payload.data);
 
-        if (list.length) {
+        if (hasRemoteDataArray) {
           const deletedSet = new Set(deletedDocKeys.map(String));
           const map = new Map();
 
-          list.forEach(raw => {
+          list.forEach((raw, idx) => {
             const norm = normalizeIncomingDoc(raw);
             if (norm && !deletedSet.has(String(norm.id)) && !deletedSet.has(String(norm.docNo))) {
-              const key = String(norm.id || norm.docNo);
+              const key = String(norm.docNo || norm.id);
               const fp = getDocFingerprint(norm);
               if (hasInitializedRemotePoll && knownDocFingerprints.get(key) !== fp) {
                 newOrUpdatedDocs.push(norm);
               }
               knownDocFingerprints.set(key, fp);
-              map.set(String(norm.id), norm);
+              map.set(key, { ...norm, _sheetOrder: idx });
             }
           });
 
-          docs.forEach(localDoc => {
-            const idKey = String(localDoc.id);
-            if (!deletedSet.has(idKey) && !deletedSet.has(String(localDoc.docNo)) && !map.has(idKey)) {
-              const existedInRemote = list.some(r => {
-                const n = normalizeIncomingDoc(r);
-                return n && (String(n.id) === idKey || String(n.docNo) === String(localDoc.docNo));
-              });
-              if (!existedInRemote) {
-                map.set(idKey, localDoc);
-              }
-            }
-          });
-
-          docs = Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          docs = Array.from(map.values()).reverse();
         }
         hasInitializedRemotePoll = true;
 
         if (payload.shop && typeof payload.shop === 'object') {
           shopInfo = { ...shopInfo, ...payload.shop };
         }
-        if (Array.isArray(payload.technicians) && payload.technicians.length) {
+        if (Array.isArray(payload.technicians)) {
           technicians = payload.technicians;
         }
-        if (Array.isArray(payload.staff) && payload.staff.length) {
+        if (Array.isArray(payload.staff)) {
           staffList = payload.staff;
         }
         saveLocalData();
@@ -4369,34 +4368,56 @@ function doPost(e) {
           return;
         }
         setSyncStatus('syncing', 'ກຳລັງດຶງຂໍ້ມູນ...');
-        const cbName = 'lyFixmanJsonpCb_' + Date.now();
-        const script = document.createElement('script');
-        const timer = setTimeout(() => {
-          cleanup();
-          setSyncStatus('error', 'ດຶງຂໍ້ມູນຊ້າ/ຜິດພາດ');
-          if (!silent) showToast('ບໍ່ສາມາດດຶງຂໍ້ມູນຈາກ Sheet ໄດ້');
-        }, 12000);
 
-        function cleanup() {
-          clearTimeout(timer);
-          if (script.parentNode) script.parentNode.removeChild(script);
-          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-        }
+        const sep = url.includes('?') ? '&' : '?';
+        const jsonUrl = `${url}${sep}action=get&_t=${Date.now()}&_r=${Math.random().toString(36).slice(2, 8)}`;
 
-        window[cbName] = function (data) {
-          cleanup();
-          applyRemotePayload(data);
-          setSyncStatus('synced', 'ຊິ້ງສຳເລັດ');
-          if (!silent) showToast('ດຶງຂໍ້ມູນຈາກ Google Sheets ສຳເລັດ!');
-        };
+        fetch(jsonUrl, {
+          method: 'GET',
+          cache: 'no-store',
+          redirect: 'follow'
+        })
+          .then(res => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.text();
+          })
+          .then(txt => {
+            const clean = String(txt || '').trim();
+            const parsed = JSON.parse(clean);
+            applyRemotePayload(parsed);
+            setSyncStatus('synced', 'ຊິ້ງສຳເລັດ');
+            if (!silent) showToast('ດຶງຂໍ້ມູນຈາກ Google Sheets ສຳເລັດ!');
+          })
+          .catch(() => {
+            const cbName = 'lyFixmanJsonpCb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            const script = document.createElement('script');
+            const timer = setTimeout(() => {
+              cleanup();
+              setSyncStatus('error', 'ດຶງຂໍ້ມູນຊ້າ/ຜິດພາດ');
+              if (!silent) showToast('ບໍ່ສາມາດດຶງຂໍ້ມູນຈາກ Sheet ໄດ້');
+            }, 12000);
 
-        script.src = `${url}${url.includes('?') ? '&' : '?'}action=get&callback=${encodeURIComponent(cbName)}&_=${Date.now()}`;
-        script.onerror = function () {
-          cleanup();
-          setSyncStatus('error', 'ເຊື່ອມຕໍ່ບໍ່ໄດ້');
-          if (!silent) showToast('ເຊື່ອມຕໍ່ Google Sheets ບໍ່ໄດ້');
-        };
-        document.body.appendChild(script);
+            function cleanup() {
+              clearTimeout(timer);
+              if (script.parentNode) script.parentNode.removeChild(script);
+              try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+            }
+
+            window[cbName] = function (data) {
+              cleanup();
+              applyRemotePayload(data);
+              setSyncStatus('synced', 'ຊິ້ງສຳເລັດ');
+              if (!silent) showToast('ດຶງຂໍ້ມູນຈາກ Google Sheets ສຳເລັດ!');
+            };
+
+            script.src = `${url}${sep}action=get&callback=${encodeURIComponent(cbName)}&_=${Date.now()}`;
+            script.onerror = function () {
+              cleanup();
+              setSyncStatus('error', 'ເຊື່ອມຕໍ່ບໍ່ໄດ້');
+              if (!silent) showToast('ເຊື່ອມຕໍ່ Google Sheets ບໍ່ໄດ້');
+            };
+            document.body.appendChild(script);
+          });
       }
 
       function postPayloadToGas(obj, successMsg) {
@@ -4656,12 +4677,15 @@ function doPost(e) {
 
         document.getElementById('btnPullData')?.addEventListener('click', () => syncPullFromGas(false));
         document.getElementById('btnPushData')?.addEventListener('click', syncPushAllDocsToGas);
-
-        document.getElementById('btnCopyStaffLink')?.addEventListener('click', () => {
-          const gas = getGasUrl();
-          const baseUrl = window.location.href.split('?')[0];
-          const shareUrl = gas ? `${baseUrl}?gas=${encodeURIComponent(gas)}` : baseUrl;
-          copyTextToClipboard(shareUrl, 'ຄັດລອກລິ້ງແຊໃຫ້ພະນັກງານແລ້ວ!');
+        document.getElementById('btnForceClearLocalCache')?.addEventListener('click', () => {
+          docs = [];
+          deletedDocKeys = [];
+          knownDocFingerprints = new Map();
+          hasInitializedRemotePoll = false;
+          localStorage.removeItem(STORAGE_KEYS.DOCS);
+          localStorage.removeItem(STORAGE_KEYS.DELETED_IDS);
+          renderAll();
+          syncPullFromGas(false);
         });
 
         document.getElementById('btnCopyGasCode')?.addEventListener('click', () => {
@@ -4743,6 +4767,2731 @@ function doPost(e) {
         }
       });
     })();
+  </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="lo">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ບັນຊີຄົວເຮືອນ • ລະບົບປຶ້ມບັນຊີ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* ໂทนສີເງິນດອລລາ (Dollar Green & Crisp Treasury Paper) */
+      --paper: #eef3ee;
+      --sheet: #fbfdfb;
+      --ink: #16261d;
+      --ink-soft: #4e6357;
+      --line: #cdd9d1;
+      --line-strong: #9fb8a8;
+      --navy: #1d5c3b;
+      --navy-soft: #e3f0e8;
+      --green: #166534;
+      --green-bg: #dcfce7;
+      --red: #b42318;
+      --red-bg: #fef3f2;
+      --amber: #8a5308;
+      --amber-bg: #fef6e7;
+      --radius: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Noto Sans Lao', 'Phetsarath OT', 'Leelawadee UI', system-ui, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1.5;
+      padding-bottom: 76px;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Header - ຮູບແບບປຶ້ມບັນຊີສ່ວນຕົວ */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--sheet);
+      border-bottom: 1.5px solid var(--line-strong);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .ledger-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      background: var(--navy);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      letter-spacing: 0.5px;
+    }
+
+    .app-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+
+    .app-meta {
+      font-size: 11.5px;
+      color: var(--ink-soft);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #c88719;
+      flex-shrink: 0;
+    }
+
+    .dot.online {
+      background: var(--green);
+    }
+
+    .topbar-btns {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tool-btn {
+      border: 1px solid var(--line-strong);
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tool-btn:active {
+      background: #ebe7de;
+    }
+
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    /* ກ່ອງສະຫຼຸບຍອດແບບປຶ້ມບັນຊີ */
+    .ledger-summary {
+      background: var(--sheet);
+      border: 1px solid var(--line-strong);
+      border-top: 3px solid var(--navy);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .ledger-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed var(--line-strong);
+      margin-bottom: 12px;
+    }
+
+    .user-greeting {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .year-select {
+      border: 1px solid var(--line-strong);
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .balance-main {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .balance-label {
+      font-size: 12.5px;
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+
+    .balance-num {
+      font-size: 23px;
+      font-weight: 700;
+      color: var(--navy);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ledger-figures {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      background: #fcfbf8;
+    }
+
+    .fig-cell {
+      padding: 9px 8px;
+      border-right: 1px solid var(--line);
+      cursor: pointer;
+    }
+
+    .fig-cell:last-child {
+      border-right: none;
+    }
+
+    .fig-cell:active {
+      background: #f2efe8;
+    }
+
+    .fig-lbl {
+      font-size: 11px;
+      color: var(--ink-soft);
+      margin-bottom: 2px;
+    }
+
+    .fig-val {
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      word-break: break-word;
+    }
+
+    .budget-note {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ແຖບປຸ່ມໃຊ້ງານຫຼັກ */
+    .action-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .btn-main-ex {
+      background: var(--navy);
+      color: #fff;
+      border: 1px solid var(--navy);
+      border-radius: var(--radius);
+      padding: 10px 10px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .btn-main-cost {
+      background: #fef3f2;
+      color: var(--red);
+      border: 1.5px solid #d9776d;
+      border-radius: var(--radius);
+      padding: 10px 10px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .btn-main-in {
+      background: var(--sheet);
+      color: var(--green);
+      border: 1.5px solid var(--green);
+      border-radius: var(--radius);
+      padding: 10px 10px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .report-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .month-pick {
+      border: 1px solid var(--line-strong);
+      background: var(--sheet);
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-rep {
+      background: var(--sheet);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 9px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .btn-rep:active {
+      background: #e2ede6;
+    }
+
+    .report-picker-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      background: #eef4ef;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+
+    /* Login, Panels, Buttons, Inputs & Transaction Rows */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: var(--paper);
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--sheet);
+      border: 1px solid var(--line-strong);
+      border-top: 4px solid var(--navy);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .alert-box {
+      background: var(--red-bg);
+      border: 1px solid #ecc0bc;
+      color: var(--red);
+      border-radius: 6px;
+      padding: 9px 11px;
+      font-size: 12.5px;
+      margin-bottom: 12px;
+    }
+
+    .panel {
+      background: var(--sheet);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .field {
+      margin-bottom: 11px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--ink);
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: var(--navy);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--line-strong);
+      background: var(--sheet);
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn:active {
+      background: #e3ece6;
+    }
+
+    .btn-primary {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #ffffff;
+    }
+
+    .btn-primary:active {
+      background: #14442b;
+    }
+
+    .btn-danger {
+      background: var(--red);
+      border-color: var(--red);
+      color: #ffffff;
+    }
+
+    .btn-sm {
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .list-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .link-more {
+      border: none;
+      background: none;
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+
+    .filter-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ftab {
+      border: 1px solid var(--line-strong);
+      background: var(--sheet);
+      color: var(--ink-soft);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .ftab.active {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #ffffff;
+    }
+
+    .tx-journal {
+      background: var(--sheet);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .tx-row {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .tx-row:last-child {
+      border-bottom: none;
+    }
+
+    .tx-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .tx-name {
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--ink);
+    }
+
+    .tx-sub {
+      font-size: 11.5px;
+      color: var(--ink-soft);
+    }
+
+    .amt-in {
+      color: var(--green);
+      font-weight: 700;
+      font-size: 13.5px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .amt-ex {
+      color: var(--red);
+      font-weight: 700;
+      font-size: 13.5px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tx-row-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .mini-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .mbtn {
+      border: 1px solid var(--line-strong);
+      background: #ffffff;
+      color: var(--ink);
+      border-radius: 5px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mbtn-ok {
+      border-color: #96cfa9;
+      background: var(--green-bg);
+      color: var(--green);
+    }
+
+    .mbtn-no {
+      border-color: #e6b4af;
+      background: var(--red-bg);
+      color: var(--red);
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .t-pending { background: var(--amber-bg); color: var(--amber); }
+    .t-reviewing { background: #e8f1f8; color: #1d4ed8; }
+    .t-approved { background: var(--green-bg); color: var(--green); }
+    .t-rejected { background: var(--red-bg); color: var(--red); }
+    .t-recorded { background: var(--navy-soft); color: var(--navy); }
+    .t-cancelled { background: #e5e7eb; color: #4b5563; }
+
+    .empty-box {
+      text-align: center;
+      color: var(--ink-soft);
+      padding: 20px 12px;
+      font-size: 13px;
+    }
+
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background: var(--sheet);
+      border-top: 1.5px solid var(--line-strong);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 4px;
+    }
+
+    .bitem {
+      border: none;
+      background: transparent;
+      color: var(--ink-soft);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      position: relative;
+      padding: 2px 0;
+    }
+
+    .bitem.active {
+      color: var(--navy);
+    }
+
+    .bcount {
+      position: absolute;
+      top: 0;
+      right: 22%;
+      background: var(--red);
+      color: #ffffff;
+      font-size: 10px;
+      padding: 0 5px;
+      border-radius: 999px;
+    }
+
+    .confirm-strip {
+      background: var(--amber-bg);
+      border: 1px solid #e6c697;
+      color: var(--amber);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Modal & A4 Report */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 24, 22, 0.55);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    .modal-card {
+      background: #fff;
+      border-radius: 8px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 14px;
+    }
+
+    .voucher {
+      border: 1.5px solid #1f2937;
+      border-radius: 4px;
+      padding: 12px;
+      background: #fff;
+    }
+
+    .a4-page-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: #4b5563;
+      margin-bottom: 6px;
+    }
+
+    .report-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 8px 0 12px;
+    }
+
+    .report-table {
+      width: 100%;
+      min-width: 480px;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+
+    .report-table th,
+    .report-table td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 7px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .report-table th {
+      background: #f1f5f9;
+      font-weight: 700;
+    }
+
+    .num-right {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .report-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      font-size: 11.5px;
+      margin-bottom: 12px;
+    }
+
+    .report-summary-box {
+      border-radius: 6px;
+      padding: 8px;
+    }
+
+    .report-summary-val {
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+
+    .a4-section-block {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .a4-signature-footer {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      margin-top: 22px;
+      padding-top: 8px;
+    }
+
+    .a4-sheet-page {
+      border: 1.5px solid #1d5c3b;
+      border-radius: 4px;
+      padding: 14px;
+      background: #fff;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 760px;
+    }
+
+    .a4-sheet-page:last-child {
+      margin-bottom: 0;
+    }
+
+    .sig-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+      text-align: center;
+      font-size: 11px;
+    }
+
+    .sig-line {
+      border-top: 1px dashed #6b7280;
+      margin-top: 28px;
+      padding-top: 4px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      z-index: 200;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .code-area {
+      background: #1e2421;
+      color: #e6eae7;
+      padding: 10px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 11.5px;
+      max-height: 200px;
+      overflow: auto;
+      white-space: pre;
+    }
+
+    @media (max-width: 480px) {
+      .report-summary-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 8mm;
+    }
+
+    @media print {
+      html, body {
+        width: 100%;
+        height: auto !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #fff !important;
+      }
+      body * { visibility: hidden; }
+      #voucherModal {
+        position: static !important;
+        display: block !important;
+        background: transparent !important;
+        padding: 0 !important;
+      }
+      #modalToolbar, #voucherPngPreviewBox, .no-print {
+        display: none !important;
+      }
+      .modal-card {
+        max-width: 100% !important;
+        width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+      }
+      #voucherPrintBody, #voucherPrintBody * {
+        visibility: visible !important;
+      }
+      .a4-sheet-page {
+        min-height: 274mm !important;
+        margin: 0 !important;
+        padding: 18px 20px !important;
+        border: 1.5px solid #1d5c3b !important;
+        border-radius: 0 !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      .a4-sheet-page.single-page-print {
+        min-height: 274mm !important;
+        padding: 20px 22px !important;
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+      .a4-sheet-page.single-page-print .report-table th,
+      .a4-sheet-page.single-page-print .report-table td {
+        padding: 8px 9px !important;
+        font-size: 12px !important;
+      }
+      .a4-sheet-page.single-page-print .report-summary-box {
+        padding: 10px 12px !important;
+      }
+      .a4-sheet-page.single-page-print .report-summary-val {
+        font-size: 14px !important;
+      }
+      .a4-sheet-page:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+      .report-table-wrap { overflow: visible !important; }
+      .report-table { min-width: 0 !important; width: 100% !important; font-size: 11px !important; }
+      .report-summary-grid { grid-template-columns: repeat(3, 1fr) !important; }
+      .a4-signature-footer { break-inside: avoid; page-break-inside: avoid; margin-top: auto !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN VIEW -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--line);">
+        <div class="ledger-mark" style="width:40px; height:40px; font-size:15px;">ບຊ</div>
+        <div>
+          <div style="font-size:16px; font-weight:700;">ບັນຊີຄົວເຮືອນ</div>
+          <div style="font-size:12px; color:var(--ink-soft);">ບັນທຶກລາຍຮັບ-ລາຍຈ່າຍ &amp; ຂໍເບີກ</div>
+        </div>
+      </div>
+
+      <div id="loginErrorBox" class="alert-box hidden"></div>
+
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginUser">ຊື່ຜູ້ໃຊ້</label>
+          <input type="text" id="loginUser" placeholder="father, mother, member1" required />
+        </div>
+        <div class="field">
+          <label for="loginPass">ລະຫັດຜ່ານ (ເລີ່ມຕົ້ນ: 1234)</label>
+          <input type="password" id="loginPass" placeholder="1234" required />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:10px;">ເຂົ້າໃຊ້ບັນຊີ</button>
+      </form>
+
+      <div style="margin-top:14px; border-top:1px dashed var(--line-strong); padding-top:10px;">
+        <div style="font-size:11.5px; color:var(--ink-soft); margin-bottom:6px;">ເລືອກຊື່ສະມາຊິກເພື່ອເຂົ້າດ່ວນ:</div>
+        <div id="quickLoginBtns" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appView" class="hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="ledger-mark">ບຊ</div>
+        <div style="min-width:0;">
+          <div class="app-name">ບັນຊີຄົວເຮືອນ</div>
+          <div class="app-meta">
+            <span id="headerDot" class="dot"></span>
+            <span id="headerStatusText">ໃນເຄື່ອງ • -</span>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-btns">
+        <button type="button" class="tool-btn" onclick="handleHeaderSync()">↻ ຊິ້ງ</button>
+        <button type="button" class="tool-btn" onclick="openTab('settings')">ຕັ້ງຄ່າ</button>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div id="appRuntimeErrorBox" class="alert-box hidden"></div>
+
+      <div id="inlineConfirmBox" class="confirm-strip hidden">
+        <span id="inlineConfirmText"></span>
+        <div style="display:flex; gap:6px;">
+          <button type="button" id="inlineConfirmYes" class="btn btn-danger btn-sm">ຢືນຢັນ</button>
+          <button type="button" id="inlineConfirmNo" class="btn btn-sm">ຍົກເລີກ</button>
+        </div>
+      </div>
+
+      <!-- HOME TAB -->
+      <section id="tab-home">
+        <div class="ledger-summary">
+          <div class="ledger-head">
+            <div class="user-greeting" id="heroGreeting">ຜູ້ໃຊ້: -</div>
+            <select id="yearSelect" class="year-select" aria-label="ເລືອກປີ" onchange="renderHome()"></select>
+          </div>
+
+          <div class="balance-main">
+            <span class="balance-label">ຍອດເງິນຄົງເຫຼືອໃນບັນຊີ (ກີບ)</span>
+            <span class="balance-num" id="statBalance">₭ 0</span>
+          </div>
+
+          <div class="ledger-figures">
+            <div class="fig-cell" onclick="filterFromHome('income')">
+              <div class="fig-lbl">ລາຍຮັບລວມ</div>
+              <div class="fig-val" style="color:var(--green);" id="statIncome">₭ 0</div>
+            </div>
+            <div class="fig-cell" onclick="filterFromHome('expense')">
+              <div class="fig-lbl">ລາຍຈ່າຍລວມ</div>
+              <div class="fig-val" style="color:var(--red);" id="statExpense">₭ 0</div>
+            </div>
+            <div class="fig-cell" onclick="filterFromHome('pending')">
+              <div class="fig-lbl">ລໍຖ້າອະນຸມັດ</div>
+              <div class="fig-val" style="color:var(--amber);" id="statPending">0 ລາຍການ</div>
+            </div>
+          </div>
+
+          <div class="budget-note">
+            <span id="homeBudgetAlertText">ກຳລັງກວດສອບຍອດ...</span>
+            <button type="button" class="link-more" onclick="openMonthlyExpenseReport(selectedExpenseMonth)">ເປີດໃບສະຫຼຸບເດືອນ</button>
+          </div>
+        </div>
+
+        <div class="action-strip" style="grid-template-columns: repeat(3, 1fr);">
+          <button type="button" class="btn-main-ex" onclick="openCreateWithType('expense', 'pending')">+ ຂໍເບີກຈ່າຍ</button>
+          <button type="button" class="btn-main-cost" onclick="openCreateWithType('expense', 'approved')">+ ລາຍຈ່າຍ</button>
+          <button type="button" class="btn-main-in" onclick="openCreateWithType('income', 'recorded')">+ ລາຍຮັບ</button>
+        </div>
+
+        <div class="report-bar">
+          <button type="button" class="btn-rep" onclick="openMonthlyExpenseReport(selectedExpenseMonth)">🧾 ບົດລາຍງານລາຍເດືອນ</button>
+          <button type="button" class="btn-rep" onclick="openYearlyExpenseReport()">📊 ບົດລາຍງານລາຍປີ</button>
+        </div>
+
+        <div class="list-header">
+          <span class="list-title">ລາຍການຫຼ້າສຸດ</span>
+          <button type="button" class="link-more" onclick="openTab('docs')">ເບິ່ງທັງໝົດ →</button>
+        </div>
+
+        <div class="filter-tabs" id="homeChips">
+          <button type="button" class="ftab active" data-chip="all" onclick="setHomeChip('all')">ທັງໝົດ</button>
+          <button type="button" class="ftab" data-chip="pending" onclick="setHomeChip('pending')">ລໍຖ້າອະນຸມັດ</button>
+          <button type="button" class="ftab" data-chip="reviewing" onclick="setHomeChip('reviewing')">ພິຈາລະນາ</button>
+          <button type="button" class="ftab" data-chip="approved" onclick="setHomeChip('approved')">ອະນຸມັດແລ້ວ</button>
+          <button type="button" class="ftab" data-chip="recorded" onclick="setHomeChip('recorded')">ຮັບເງິນແລ້ວ</button>
+          <button type="button" class="ftab" data-chip="rejected" onclick="setHomeChip('rejected')">ປະຕິເສດ</button>
+          <button type="button" class="ftab" data-chip="cancelled" onclick="setHomeChip('cancelled')">ຍົກເລີກ</button>
+        </div>
+
+        <div id="homeTxList"></div>
+      </section>
+
+      <!-- DOCS TAB -->
+      <section id="tab-docs" class="hidden">
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <strong style="font-size:14.5px;">ທະບຽນລາຍການ &amp; ພິມບົດລາຍງານ</strong>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <select id="docMonthSelect" class="month-pick" style="padding:5px 8px; font-size:12px;" aria-label="ເລືອກເດືອນ" onchange="selectedExpenseMonth = this.value; if(getEl('monthReportSelect')) getEl('monthReportSelect').value = this.value;">
+                <option value="01">ເດືອນ 1 (ມ.ກ.)</option>
+                <option value="02">ເດືອນ 2 (ກ.ພ.)</option>
+                <option value="03">ເດືອນ 3 (ມີ.ນ.)</option>
+                <option value="04">ເດືອນ 4 (ເມ.ສ.)</option>
+                <option value="05">ເດືອນ 5 (ພ.ພ.)</option>
+                <option value="06">ເດືອນ 6 (ມິ.ຖ.)</option>
+                <option value="07">ເດືອນ 7 (ກ.ລ.)</option>
+                <option value="08">ເດືອນ 8 (ສ.ຫ.)</option>
+                <option value="09">ເດືອນ 9 (ກ.ຍ.)</option>
+                <option value="10">ເດືອນ 10 (ຕ.ລ.)</option>
+                <option value="11" selected>ເດືອນ 11 (ພ.ຈ.)</option>
+                <option value="12">ເດືອນ 12 (ທ.ວ.)</option>
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" onclick="openMonthlyExpenseReport(getEl('docMonthSelect')?.value || selectedExpenseMonth)">🧾 ໃບບິນເດືອນ</button>
+              <button type="button" class="btn btn-sm" onclick="openYearlyExpenseReport()">📊 ລາຍງານປີ</button>
+              <button type="button" class="btn btn-sm" onclick="exportCSV()">CSV</button>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <input type="text" id="docSearch" placeholder="ຄົ້ນຫາຊື່ລາຍການ, ຜູ້ຂໍເບີກ..." oninput="renderDocs()" style="padding:8px 10px; border:1px solid var(--line-strong); border-radius:6px;" />
+            <select id="docTypeFilter" aria-label="ກັ່ນຕອງປະເພດ" onchange="renderDocs()" style="padding:8px 10px; border:1px solid var(--line-strong); border-radius:6px; background:#fff;">
+              <option value="all">ທຸກປະເພດ</option>
+              <option value="expense">ລາຍຈ່າຍ / ຂໍເບີກ</option>
+              <option value="income">ລາຍຮັບ</option>
+            </select>
+          </div>
+          <div class="filter-tabs" id="docChips" style="margin-bottom:0;">
+            <button type="button" class="ftab active" data-dchip="all" onclick="setDocChip('all')">ທັງໝົດ</button>
+            <button type="button" class="ftab" data-dchip="pending" onclick="setDocChip('pending')">ລໍຖ້າອະນຸມັດ</button>
+            <button type="button" class="ftab" data-dchip="reviewing" onclick="setDocChip('reviewing')">ພິຈາລະນາ</button>
+            <button type="button" class="ftab" data-dchip="approved" onclick="setDocChip('approved')">ອະນຸມັດແລ້ວ</button>
+            <button type="button" class="ftab" data-dchip="recorded" onclick="setDocChip('recorded')">ຮັບເງິນແລ້ວ</button>
+            <button type="button" class="ftab" data-dchip="rejected" onclick="setDocChip('rejected')">ປະຕິເສດ</button>
+            <button type="button" class="ftab" data-dchip="cancelled" onclick="setDocChip('cancelled')">ຍົກເລີກ</button>
+          </div>
+        </div>
+        <div id="docsTxList"></div>
+      </section>
+
+      <!-- CREATE / EDIT TAB -->
+      <section id="tab-create" class="hidden">
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid var(--line);">
+            <strong id="formHeading" style="font-size:14.5px;">ບັນທຶກລາຍການໃໝ່</strong>
+            <button type="button" id="cancelEditBtn" class="btn btn-sm hidden" onclick="resetForm()">ຍົກເລີກ</button>
+          </div>
+
+          <form id="txForm">
+            <input type="hidden" id="txId" />
+            <div class="grid-2">
+              <div id="txTypeField" class="field">
+                <label for="txType">ປະເພດ</label>
+                <select id="txType" onchange="syncFormByType()">
+                  <option value="request">ຂໍເບີກຈ່າຍ</option>
+                  <option value="expense">ລາຍຈ່າຍ</option>
+                  <option value="income">ບັນທຶກລາຍຮັບ</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="txStatus">ສະຖານະ</label>
+                <select id="txStatus"></select>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="txDate">ວັນທີ</label>
+                <input type="date" id="txDate" required />
+              </div>
+              <div class="field">
+                <label for="txAmount">ຈຳນວນເງິນ (ກີບ)</label>
+                <input type="number" id="txAmount" min="0" step="100" placeholder="0" required />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="txTitle">ລາຍການ / ສິ່ງທີ່ຊື້ຫຼືຈ່າຍ</label>
+              <input type="text" id="txTitle" placeholder="ເຊັ່ນ: ຄ່າໄຟຟ້າ, ຊື້ເຂົ້າສານ, ເງິນເດືອນ..." required />
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="txCategory">ໝວດໝູ່</label>
+                <select id="txCategory">
+                  <option value="ອາຫານ ແລະ ຂອງກິນ">ອາຫານ ແລະ ຂອງກິນ</option>
+                  <option value="ຄ່ານ້ຳ-ຄ່າໄຟ-ອິນເຕີເນັດ">ຄ່ານ້ຳ-ຄ່າໄຟ-ອິນເຕີເນັດ</option>
+                  <option value="ເດີນທາງ ແລະ ນ້ຳມັນລົດ">ເດີນທາງ ແລະ ນ້ຳມັນລົດ</option>
+                  <option value="ສຸຂະພາບ ແລະ ຢາ">ສຸຂະພາບ ແລະ ຢາ</option>
+                  <option value="ການສຶກສາ">ການສຶກສາ</option>
+                  <option value="ສ້ອມແປງ ແລະ ເຄື່ອງໃຊ້ໃນເຮືອນ">ສ້ອມແປງ ແລະ ເຄື່ອງໃຊ້ໃນເຮືອນ</option>
+                  <option value="ເງິນເດືອນ / ລາຍໄດ້ປະຈຳ">ເງິນເດືອນ / ລາຍໄດ້ປະຈຳ</option>
+                  <option value="ລາຍຮັບອື່ນໆ">ລາຍຮັບອື່ນໆ</option>
+                  <option value="ອື່ນໆ">ອື່ນໆ</option>
+                </select>
+              </div>
+              <div class="field">
+                <label id="txRequesterLabel" for="txRequester">ຜູ້ຂໍເບີກຈ່າຍ</label>
+                <select id="txRequester"></select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="txReceipt">ເລກທີໃບບິນ (ຖ້າມີ)</label>
+              <input type="text" id="txReceipt" placeholder="INV-001" />
+            </div>
+
+            <div class="field">
+              <label for="txNote">ໝາຍເຫດ</label>
+              <textarea id="txNote" rows="2" placeholder="ລາຍລະອຽດເພີ່ມເຕີມ..."></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width:100%; padding:10px;">ບັນທຶກລົງບັນຊີ</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- SETTINGS TAB -->
+      <section id="tab-settings" class="hidden">
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <strong style="font-size:14.5px;">ສະມາຊິກ &amp; ລະຫັດຜ່ານ</strong>
+            <button type="button" class="btn btn-sm" onclick="logout()">ອອກຈາກລະບົບ</button>
+          </div>
+          <div id="userFormErrorBox" class="alert-box hidden"></div>
+          <form id="userForm">
+            <input type="hidden" id="editUserId" />
+            <div class="grid-2">
+              <div class="field">
+                <label for="uName">Username</label>
+                <input type="text" id="uName" placeholder="member3" required />
+              </div>
+              <div class="field">
+                <label for="uPass">ລະຫັດຜ່ານ</label>
+                <input type="text" id="uPass" placeholder="1234" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="uDisplay">ຊື່ສະແດງ</label>
+              <input type="text" id="uDisplay" placeholder="ສະມາຊິກ 3" required />
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">ບັນທຶກຜູ້ໃຊ້</button>
+            <button type="button" class="btn btn-sm" onclick="resetUserForm()">ລ້າງ</button>
+          </form>
+          <div id="usersList" style="margin-top:10px;"></div>
+        </div>
+
+        <div class="panel">
+          <strong style="font-size:14.5px; display:block; margin-bottom:6px;">ເຊື່ອມຕໍ່ Google Sheet</strong>
+          <div id="onlineSyncStatusBox" style="font-size:12px; color:var(--ink-soft); margin-bottom:10px; padding:8px; background:var(--paper); border:1px solid var(--line); border-radius:6px;">
+            ກຳລັງກວດສອບ...
+          </div>
+          <div class="field">
+            <label for="sheetUrl">Google Apps Script URL (/exec)</label>
+            <input type="url" id="sheetUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveSheetUrl()">ບັນທຶກ URL</button>
+            <button type="button" class="btn btn-sm" onclick="pullSheet(true)">ດຶງຂໍ້ມູນ</button>
+            <button type="button" class="btn btn-sm" onclick="pushSheet(true)">ສົ່ງຂໍ້ມູນ</button>
+            <button type="button" class="btn btn-sm" onclick="copyShareUrl()">ຄັດລອກລິ້ງແຊ</button>
+          </div>
+          <div style="font-size:11.5px; color:var(--ink-soft); margin-bottom:6px;">ໂຄດ Google Apps Script:</div>
+          <div id="scriptCodeBox" class="code-area"></div>
+        </div>
+
+        <div class="panel">
+          <strong style="font-size:14.5px; display:block; margin-bottom:8px;">ປະຫວັດການແກ້ໄຂ</strong>
+          <div id="auditList"></div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-bar" aria-label="ເມນູຫຼັກ">
+      <button type="button" class="bitem active" data-nav="home" onclick="openTab('home')">
+        <span>⊞</span>
+        <span>ໜ້າຫຼັກ</span>
+      </button>
+      <button type="button" class="bitem" data-nav="docs" onclick="openTab('docs')">
+        <span id="bnavBadge" class="bcount">0</span>
+        <span>📄</span>
+        <span>ລາຍການ</span>
+      </button>
+      <button type="button" class="bitem" data-nav="create" onclick="openCreateWithType('expense')">
+        <span>＋</span>
+        <span>ບັນທຶກ</span>
+      </button>
+      <button type="button" class="bitem" data-nav="settings" onclick="openTab('settings')">
+        <span>⚙</span>
+        <span>ຕັ້ງຄ່າ</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL A4 REPORT & VOUCHER -->
+  <div id="voucherModal" class="modal-bg hidden">
+    <div class="modal-card">
+      <div id="modalToolbar" class="no-print" style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+        <strong style="font-size:13.5px;">ເອກະສານ / ໃບສະຫຼຸບ (A4)</strong>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" id="modalCsvBtn" class="btn btn-sm hidden">CSV</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="downloadVoucherImage()">ບັນທຶກຮູບ PNG</button>
+          <button type="button" class="btn btn-sm" onclick="window.print()">ພິມ / PDF</button>
+          <button type="button" class="btn btn-sm" onclick="closeVoucher()">ປິດ</button>
+        </div>
+      </div>
+      <div id="voucherPngPreviewBox" class="no-print hidden" style="margin-bottom:10px; padding:8px; border-radius:6px; background:var(--green-bg); border:1px solid #b7dec9; text-align:center;">
+        <div id="voucherPngPreviewLabel" style="font-size:12px; font-weight:700; color:var(--green); margin-bottom:6px;">
+          ສ້າງຮູບພາບ PNG ແລ້ວ (ກົດຄ້າງທີ່ຮູບລຸ່ມນີ້ເພື່ອບັນທຶກໄດ້ເລີຍ)
+        </div>
+        <div id="voucherPngPagesContainer" style="display:flex; flex-direction:column; gap:10px; align-items:center;"></div>
+      </div>
+      <div id="voucherPrintBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const STORAGE_KEY = 'household_finance_human_v1';
+    const EMBEDDED_SHEET_URL = '';
+
+    const SCRIPT_TEMPLATE = `const SHEET_ID = SpreadsheetApp.getActiveSpreadsheet().getId();
+function getSheet(name) {
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  return ss.getSheetByName(name) || ss.insertSheet(name);
+}
+function sheetToObjects(sheet) {
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+  const headers = values[0];
+  return values.slice(1).filter(r => r.some(c => c !== '')).map(r => {
+    const o = {};
+    headers.forEach((h, i) => o[h] = r[i]);
+    return o;
+  });
+}
+function replaceRows(sheet, headers, records) {
+  sheet.clearContents();
+  sheet.appendRow(headers);
+  if (!records || !records.length) return;
+  const rows = records.map(rec => headers.map(h => rec[h] ?? ''));
+  sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+}
+function doGet() {
+  return ContentService.createTextOutput(JSON.stringify({
+    ok: true,
+    transactions: sheetToObjects(getSheet('Transactions')),
+    users: sheetToObjects(getSheet('Users')),
+    auditLogs: sheetToObjects(getSheet('AuditLogs'))
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) {
+  const data = JSON.parse(e.postData.contents);
+  if (Array.isArray(data.transactions)) {
+    replaceRows(getSheet('Transactions'), ['id','code','type','status','title','amount','date','category','requester','approver','receiptNo','note'], data.transactions);
+  }
+  if (Array.isArray(data.users)) {
+    replaceRows(getSheet('Users'), ['id','username','displayName','password','active'], data.users);
+  }
+  if (Array.isArray(data.auditLogs)) {
+    replaceRows(getSheet('AuditLogs'), ['id','time','actor','action','detail'], data.auditLogs);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    const defaultData = {
+      sheetUrl: '',
+      currentUserId: null,
+      users: [
+        { id: 'u1', username: 'father', displayName: 'ພໍ່ (ຫົວໜ້າຄອບຄົວ)', password: '1234', active: true },
+        { id: 'u2', username: 'mother', displayName: 'ແມ່ (ບັນຊີຄົວເຮືອນ)', password: '1234', active: true },
+        { id: 'u3', username: 'member1', displayName: 'ສະມາຊິກ 1', password: '1234', active: true },
+        { id: 'u4', username: 'member2', displayName: 'ສະມາຊິກ 2', password: '1234', active: true }
+      ],
+      transactions: [
+        {
+          id: 't1',
+          code: 'INC-2026-001',
+          type: 'income',
+          status: 'recorded',
+          title: 'ເງິນເດືອນປະຈຳເດືອນ',
+          amount: 12000000,
+          date: '2026-11-01',
+          category: 'ເງິນເດືອນ / ລາຍໄດ້ປະຈຳ',
+          requester: 'ພໍ່ (ຫົວໜ້າຄອບຄົວ)',
+          approver: '',
+          receiptNo: 'SAL-01',
+          note: 'ລາຍຮັບເຂົ້າກອງກາງຄົວເຮືອນ'
+        },
+        {
+          id: 't2',
+          code: 'EXP-2026-001',
+          type: 'expense',
+          status: 'approved',
+          title: 'ຄ່າໄຟຟ້າ ແລະ ນ້ຳປະປາ',
+          amount: 650000,
+          date: '2026-11-05',
+          category: 'ຄ່ານ້ຳ-ຄ່າໄຟ-ອິນເຕີເນັດ',
+          requester: 'ແມ່ (ບັນຊີຄົວເຮືອນ)',
+          approver: 'ພໍ່ (ຫົວໜ້າຄອບຄົວ)',
+          receiptNo: 'EDL-102',
+          note: 'ໃບແຈ້ງໜີ້ປະຈຳເດືອນ'
+        },
+        {
+          id: 't3',
+          code: 'EXP-2026-002',
+          type: 'expense',
+          status: 'pending',
+          title: 'ຊື້ອາຫານສົດ ແລະ ເຄື່ອງໃຊ້ໃນເຮືອນ',
+          amount: 850000,
+          date: '2026-11-23',
+          category: 'ອາຫານ ແລະ ຂອງກິນ',
+          requester: 'ສະມາຊິກ 1',
+          approver: '',
+          receiptNo: 'MKT-209',
+          note: 'ເຂົ້າສານ, ຊີ້ນ, ຜັກ'
+        }
+      ],
+      auditLogs: [
+        { id: 'l1', time: '2026-11-24 08:00', actor: 'ລະບົບ', action: 'ເລີ່ມຕົ້ນ', detail: 'ສ້າງປຶ້ມບັນຊີຄົວເຮືອນ' }
+      ]
+    };
+
+    let memState = null;
+    let state = loadState();
+    let homeChip = 'all';
+    let docChip = 'all';
+    let pendingConfirmCallback = null;
+    let selectedExpenseMonth = '12';
+    let lastSyncedAt = '';
+    let autoRefreshTimer = null;
+    let currentDocExportSpec = null;
+    let currentReportMode = 'month';
+    const getEl = (id) => document.getElementById(id) || null;
+    const setText = (id, v) => { const el = getEl(id); if (el) el.textContent = v; };
+    const setHtml = (id, h) => { const el = getEl(id); if (el) el.innerHTML = h; };
+
+    function extractYear(tx) {
+      const m = String(tx?.date || '').trim().match(/^(\d{4})/);
+      return m ? Number(m[1]) : 2026;
+    }
+
+    function extractMonth(tx) {
+      const m = String(tx?.date || '').trim().match(/^\d{4}[-/](\d{2})/);
+      if (m) {
+        const num = Number(m[1]);
+        if (num >= 1 && num <= 12) return String(num).padStart(2, '0');
+      }
+      return '';
+    }
+
+    function formatDisplayDate(rawDate) {
+      const s = String(rawDate || '').trim();
+      const iso = s.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
+      if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+      return s || '2026-11-24';
+    }
+
+    function normalizeTransaction(tx) {
+      const s = tx && typeof tx === 'object' ? tx : {};
+      const validTypes = ['request', 'expense', 'income'];
+      const inferredType = validTypes.includes(s.type)
+        ? s.type
+        : (s.status === 'pending' || s.status === 'reviewing' ? 'request' : 'expense');
+      const copy = {
+        id: String(s.id || 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        code: String(s.code || 'EXP-2026-000'),
+        type: inferredType,
+        status: String(s.status || (inferredType === 'income' ? 'recorded' : (inferredType === 'request' ? 'pending' : 'approved'))),
+        title: String(s.title || 'ລາຍການບໍ່ມີຊື່'),
+        amount: Number.isFinite(Number(s.amount)) ? Number(s.amount) : 0,
+        date: formatDisplayDate(s.date),
+        category: String(s.category || 'ອື່ນໆ'),
+        requester: String(s.requester || 'ສະມາຊິກ 1'),
+        approver: String(s.approver || ''),
+        receiptNo: String(s.receiptNo || ''),
+        note: String(s.note || '')
+      };
+      if (copy.type === 'income') {
+        if (['approved', 'pending', 'reviewing'].includes(copy.status)) copy.status = 'recorded';
+        else if (copy.status === 'rejected') copy.status = 'cancelled';
+      } else if (copy.type === 'expense') {
+        if (copy.status === 'pending' || copy.status === 'reviewing') copy.status = 'approved';
+      }
+      return copy;
+    }
+
+    const isPendingExpense = (tx) => tx && (tx.type === 'request' || tx.type === 'expense') && (tx.status === 'pending' || tx.status === 'reviewing');
+    const isExpenseInScope = (tx) => tx && (tx.type === 'expense' || tx.type === 'request') && tx.status === 'approved';
+    const isIncomeInScope = (tx) => tx && tx.type === 'income' && (tx.status === 'recorded' || tx.status === 'approved');
+
+    function buildSignatureBlockHtml(leftTitle, leftName, rightTitle, rightName) {
+      return `
+        <div class="a4-signature-footer" style="margin-top:auto; padding-top:24px;">
+          <div style="font-size:10.5px; color:#6b7280; text-align:right; margin-bottom:8px;">
+            ລາຍເຊັນສະເພາະໜ້າສຸດທ້າຍຂອງເອກະສານ (A4)
+          </div>
+          <div class="sig-row" style="margin-top:18px; gap:24px;">
+            <div><div>${leftTitle || 'ຜູ້ອະນຸມັດ/ຮັບຮອງ'}</div><div class="sig-line" style="margin-top:46px; padding-top:6px;">${leftName || '................'}</div></div>
+            <div><div>${rightTitle || 'ຜູ້ສະຫຼຸບ'}</div><div class="sig-line" style="margin-top:46px; padding-top:6px;">${rightName || '................'}</div></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function paginateReportSpec(spec) {
+      /* ຄຳນວນຈຳນວນແຖວໃຫ້ເຕັມພື້ນທີ່ A4 (1123px) ໂດຍເຫຼືອຂອບລຸ່ມພໍດີ */
+      const PAGE_UNITS_FIRST = 39.5;
+      const PAGE_UNITS_NEXT = 41.0;
+      const SIG_UNITS = 5.2;
+      const pages = [];
+      let curUnits = 3.2;
+      let curSections = [];
+
+      const flushPage = () => {
+        pages.push({ sections: curSections });
+        curSections = [];
+        curUnits = 1.4;
+      };
+
+      const maxUnitsForCurrent = () => (pages.length === 0 ? PAGE_UNITS_FIRST : PAGE_UNITS_NEXT);
+
+      spec.sections.forEach((sec) => {
+        const rows = Array.isArray(sec.rows) ? sec.rows : [];
+        let rowIdx = 0;
+        let isContinuation = false;
+
+        while (rowIdx < rows.length) {
+          if (curUnits + 2.0 > maxUnitsForCurrent()) {
+            flushPage();
+          }
+          const headingLabel = isContinuation ? `${sec.heading} (ຕໍ່)` : sec.heading;
+          curUnits += 1.0;
+          const chunk = [];
+          while (rowIdx < rows.length && curUnits + 1 <= maxUnitsForCurrent()) {
+            chunk.push(rows[rowIdx]);
+            curUnits += 1;
+            rowIdx++;
+          }
+          if (rowIdx === rows.length && sec.footer) {
+            curUnits += 1;
+          }
+          curSections.push({
+            heading: headingLabel,
+            rows: chunk,
+            footer: rowIdx === rows.length ? sec.footer || null : null
+          });
+          isContinuation = true;
+        }
+      });
+
+      if (!pages.length) {
+        pages.push({ sections: curSections });
+      } else if (curSections.length) {
+        pages.push({ sections: curSections });
+      }
+
+      if (curUnits + SIG_UNITS > maxUnitsForCurrent()) {
+        pages.push({ sections: [] });
+      }
+
+      return pages;
+    }
+
+    function renderPaginatedA4Html(spec, topControlsHtml = '') {
+      const pages = paginateReportSpec(spec);
+      const totalPages = pages.length;
+
+      const summaryHtml = spec.summaryCards && spec.summaryCards.length
+        ? `<div class="report-summary-grid">
+            ${spec.summaryCards.map((c) => `
+              <div class="report-summary-box" style="background:${c.bg || '#f7f5f0'}; border:1px solid #cbd5e1;">
+                <div>${c.label}</div>
+                <div class="report-summary-val" style="color:${c.color || '#1e2421'};">${c.value}</div>
+              </div>
+            `).join('')}
+          </div>`
+        : '';
+
+      const pagesHtml = pages.map((pg, pIdx) => {
+        const isFirst = pIdx === 0;
+        const isLast = pIdx === totalPages - 1;
+
+        const headerBlock = isFirst
+          ? `
+            <div style="text-align:center; border-bottom:2px solid #1d5c3b; padding-bottom:8px; margin-bottom:10px;">
+              <div style="font-size:15.5px; font-weight:700; color:#1d5c3b;">${spec.title}</div>
+              <div style="font-size:11px; color:#4e6357;">${spec.subtitle}</div>
+            </div>
+            ${summaryHtml}
+          `
+          : `
+            <div style="border-bottom:1px solid #cbd5e1; padding-bottom:6px; margin-bottom:10px; font-size:12px; font-weight:700; color:#1d5c3b;">
+              ${spec.title} (ໜ້າທີ ${pIdx + 1}/${totalPages})
+            </div>
+          `;
+
+        const sectionsHtml = pg.sections.map((sec) => `
+          <div style="margin-bottom:10px;">
+            <div style="font-weight:700; font-size:12.5px; margin-bottom:4px; color:#16261d;">${sec.heading}</div>
+            <div class="report-table-wrap" style="margin:0;">
+              <table class="report-table">
+                <tbody>
+                  ${sec.rows.map((r, idx) => `
+                    <tr style="background:${idx % 2 === 0 ? '#f9fbf9' : '#ffffff'};">
+                      <td>${r[0]}</td>
+                      <td class="num-right" style="color:${String(r[1]).startsWith('+') ? '#166534' : (String(r[1]).startsWith('-') ? '#b42318' : '#16261d')};"><strong>${r[1]}</strong></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+                ${sec.footer ? `<tfoot><tr><th>${sec.footer[0]}</th><th class="num-right">${sec.footer[1]}</th></tr></tfoot>` : ''}
+              </table>
+            </div>
+          </div>
+        `).join('');
+
+        const sigHtml = isLast
+          ? buildSignatureBlockHtml(spec.leftSignerTitle, spec.leftSignerName, spec.rightSignerTitle, spec.rightSignerName)
+          : `<div style="margin-top:auto; padding-top:10px; text-align:right; font-size:10.5px; color:#6b7280;">ມີຕໍ່ໜ້າທີ ${pIdx + 2} →</div>`;
+
+        const singleClass = totalPages === 1 ? ' single-page-print' : '';
+
+        return `
+          <div class="a4-sheet-page${singleClass}">
+            <div>
+              <div class="a4-page-header">
+                <span>ຂະໜາດ A4 (ແນວຕັ້ງ)</span>
+                <span><strong>ໜ້າທີ ${pIdx + 1} / ${totalPages}</strong></span>
+              </div>
+              ${headerBlock}
+              ${sectionsHtml}
+            </div>
+            ${sigHtml}
+          </div>
+        `;
+      }).join('');
+
+      return `${topControlsHtml}${pagesHtml}`;
+    }
+
+    function loadState() {
+      const fb = JSON.parse(JSON.stringify(defaultData));
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : fb;
+        if (!parsed || typeof parsed !== 'object') return fb;
+        if (!Array.isArray(parsed.users) || !parsed.users.length) parsed.users = fb.users;
+        if (!Array.isArray(parsed.transactions)) parsed.transactions = fb.transactions;
+        parsed.transactions = parsed.transactions.map(normalizeTransaction);
+        if (!Array.isArray(parsed.auditLogs)) parsed.auditLogs = fb.auditLogs;
+        const apiParam = new URLSearchParams(window.location.search).get('api');
+        if (apiParam) parsed.sheetUrl = apiParam.trim();
+        else if (EMBEDDED_SHEET_URL.trim()) parsed.sheetUrl = EMBEDDED_SHEET_URL.trim();
+        return parsed;
+      } catch (e) {
+        return memState ? JSON.parse(JSON.stringify(memState)) : fb;
+      }
+    }
+
+    function saveState() {
+      memState = JSON.parse(JSON.stringify(state));
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function kip(amount) {
+      const n = Number(amount);
+      return '₭ ' + (Number.isFinite(n) ? n : 0).toLocaleString('en-US');
+    }
+
+    function toast(msg) {
+      const el = getEl('toast');
+      if (el) {
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+      }
+      notifyBrowser(msg);
+    }
+
+    async function notifyBrowser(message) {
+      if (!('Notification' in window)) return;
+      try {
+        if (Notification.permission === 'default') {
+          await Notification.requestPermission();
+        }
+        if (Notification.permission === 'granted') {
+          new Notification('ປຶ້ມບັນຊີຄົວເຮືອນ', { body: String(message || '') });
+        }
+      } catch (e) {}
+    }
+
+    function showInlineConfirm(message, onConfirm) {
+      pendingConfirmCallback = onConfirm;
+      setText('inlineConfirmText', message);
+      getEl('inlineConfirmBox')?.classList.remove('hidden');
+    }
+
+    function hideInlineConfirm() {
+      pendingConfirmCallback = null;
+      getEl('inlineConfirmBox')?.classList.add('hidden');
+    }
+
+    getEl('inlineConfirmYes')?.addEventListener('click', async () => {
+      const cb = pendingConfirmCallback;
+      hideInlineConfirm();
+      if (typeof cb === 'function') await cb();
+    });
+
+    getEl('inlineConfirmNo')?.addEventListener('click', () => {
+      hideInlineConfirm();
+      toast('ຍົກເລີກແລ້ວ');
+    });
+
+    function me() {
+      return Array.isArray(state.users) ? state.users.find((u) => u && u.id === state.currentUserId) || null : null;
+    }
+
+    function logAction(action, detail) {
+      const actor = me() ? me().displayName : 'ລະບົບ';
+      if (!Array.isArray(state.auditLogs)) state.auditLogs = [];
+      state.auditLogs.unshift({
+        id: 'l_' + Date.now(),
+        time: new Date().toLocaleString('lo-LA'),
+        actor,
+        action,
+        detail
+      });
+      if (state.auditLogs.length > 150) state.auditLogs.length = 150;
+    }
+
+    function copyTextSafe(text, successMsg) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).catch(() => {});
+      } catch (e) {}
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      toast(successMsg || 'ຄັດລອກແລ້ວ');
+    }
+
+    function renderQuickLogin() {
+      const box = getEl('quickLoginBtns');
+      if (!box) return;
+      box.innerHTML = '';
+      state.users.filter((u) => u && String(u.active) !== 'false').forEach((u) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm';
+        btn.textContent = u.displayName || u.username;
+        btn.onclick = () => loginWithAccount(u);
+        box.appendChild(btn);
+      });
+    }
+
+    function loginWithAccount(account) {
+      if (!account) return;
+      state.currentUserId = account.id || 'u1';
+      logAction('ເຂົ້າລະບົບ', account.displayName || account.username);
+      saveState();
+      getEl('loginView')?.classList.add('hidden');
+      getEl('appView')?.classList.remove('hidden');
+      showApp();
+      startAutoRefresh();
+    }
+
+    getEl('loginForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const uVal = (getEl('loginUser')?.value || '').trim().toLowerCase();
+      const pVal = getEl('loginPass')?.value || '';
+      const found = state.users.find(
+        (u) =>
+          u &&
+          (String(u.username || '').toLowerCase() === uVal || String(u.displayName || '').toLowerCase() === uVal) &&
+          String(u.password) === String(pVal)
+      );
+      if (!found) {
+        const errBox = getEl('loginErrorBox');
+        if (errBox) {
+          errBox.textContent = 'ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ';
+          errBox.classList.remove('hidden');
+        }
+        return;
+      }
+      loginWithAccount(found);
+    });
+
+    function logout() {
+      state.currentUserId = null;
+      saveState();
+      getEl('appView')?.classList.add('hidden');
+      getEl('loginView')?.classList.remove('hidden');
+      renderQuickLogin();
+    }
+
+    function showApp() {
+      const u = me();
+      if (!u) {
+        logout();
+        return;
+      }
+      getEl('loginView')?.classList.add('hidden');
+      getEl('appView')?.classList.remove('hidden');
+      setText('heroGreeting', `ຜູ້ໃຊ້: ${u.displayName || u.username}`);
+      setText('scriptCodeBox', SCRIPT_TEMPLATE);
+      if (getEl('sheetUrl')) getEl('sheetUrl').value = state.sheetUrl || '';
+      if (getEl('monthReportSelect')) getEl('monthReportSelect').value = selectedExpenseMonth;
+      if (getEl('docMonthSelect')) getEl('docMonthSelect').value = selectedExpenseMonth;
+      updateHeader();
+      resetForm('expense');
+      renderAll();
+      if (state.sheetUrl) pullSheet(false);
+    }
+
+    function updateHeader() {
+      const u = me();
+      const dot = getEl('headerDot');
+      const pending = state.transactions.filter(isPendingExpense).length;
+      if (dot) dot.classList.toggle('online', Boolean(state.sheetUrl));
+      const modeLabel = state.sheetUrl ? 'ອອນລາຍ' : 'ໃນເຄື່ອງ';
+      setText('headerStatusText', `${modeLabel} • ${u ? u.displayName : ''}`);
+      setText('bnavBadge', String(pending));
+
+      const syncBox = getEl('onlineSyncStatusBox');
+      if (syncBox) {
+        syncBox.innerHTML = state.sheetUrl
+          ? `✅ <strong>ເຊື່ອມຕໍ່ Google Sheet ແລ້ວ</strong> (ຊິ້ງລ່າສຸດ: ${lastSyncedAt || 'ພ້ອມໃຊ້'})`
+          : `⚠️ <strong>ບັນທຶກໃນເຄື່ອງນີ້:</strong> ວາງ URL (/exec) ເພື່ອໃຊ້ຮ່ວມກັນໃນຄອບຄົວ`;
+      }
+    }
+
+    function openTab(name) {
+      ['home', 'docs', 'create', 'settings'].forEach((t) => {
+        getEl('tab-' + t)?.classList.toggle('hidden', t !== name);
+      });
+      document.querySelectorAll('.bitem').forEach((b) => {
+        b.classList.toggle('active', b.dataset.nav === name);
+      });
+      renderAll();
+    }
+
+    function openCreateWithType(type, statusPreset = '') {
+      resetForm(type, statusPreset, true);
+      openTab('create');
+    }
+
+    function filterFromHome(mode) {
+      const tf = getEl('docTypeFilter');
+      if (mode === 'pending') { docChip = 'pending'; if (tf) tf.value = 'request'; }
+      else if (mode === 'income') { docChip = 'recorded'; if (tf) tf.value = 'income'; }
+      else if (mode === 'expense') { docChip = 'approved'; if (tf) tf.value = 'expense'; }
+      else { docChip = 'all'; if (tf) tf.value = 'all'; }
+      openTab('docs');
+    }
+
+    function statusLabel(st) {
+      return {
+        pending: 'ລໍຖ້າອະນຸມັດ',
+        reviewing: 'ກຳລັງພິຈາລະນາ',
+        approved: 'ອະນຸມັດແລ້ວ',
+        rejected: 'ປະຕິເສດ',
+        recorded: 'ຮັບເງິນແລ້ວ',
+        cancelled: 'ຍົກເລີກ'
+      }[st] || st;
+    }
+
+    function statusTag(st) {
+      const cls = {
+        pending: 't-pending',
+        reviewing: 't-reviewing',
+        approved: 't-approved',
+        rejected: 't-rejected',
+        recorded: 't-recorded',
+        cancelled: 't-cancelled'
+      }[st] || '';
+      return `<span class="tag ${cls}">${statusLabel(st)}</span>`;
+    }
+
+    function txRowHTML(tx) {
+      const isIncome = tx.type === 'income';
+      const isRequest = tx.type === 'request';
+      const typeBadgeLabel = isIncome ? 'ລາຍຮັບ' : (isRequest ? 'ຂໍເບີກຈ່າຍ' : 'ລາຍຈ່າຍ');
+      const personText = isIncome
+        ? `ຜູ້ບັນທຶກ: ${tx.requester}`
+        : `ຜູ້ຂໍເບີກ/ຈ່າຍ: ${tx.requester}${tx.approver ? ' • ອະນຸມັດ: ' + tx.approver : ''}`;
+
+      const btns = isIncome
+        ? `
+          ${tx.status === 'cancelled'
+            ? `<button type="button" class="mbtn mbtn-ok" onclick="setStatus('${tx.id}','recorded')">ກູ້ຄືນ</button>`
+            : `<button type="button" class="mbtn" onclick="setStatus('${tx.id}','cancelled')">ຍົກເລີກ</button>`}
+          <button type="button" class="mbtn" onclick="openVoucher('${tx.id}')">ໃບບິນ</button>
+          <button type="button" class="mbtn" onclick="editTx('${tx.id}')">ແກ້</button>
+          <button type="button" class="mbtn" onclick="delTx('${tx.id}')">ລົບ</button>
+        `
+        : `
+          ${tx.status !== 'approved' ? `<button type="button" class="mbtn mbtn-ok" onclick="setStatus('${tx.id}','approved')">ອະນຸມັດ</button>` : ''}
+          ${tx.status !== 'rejected' ? `<button type="button" class="mbtn mbtn-no" onclick="setStatus('${tx.id}','rejected')">ປະຕິເສດ</button>` : ''}
+          <button type="button" class="mbtn" onclick="openVoucher('${tx.id}')">ໃບບິນ</button>
+          <button type="button" class="mbtn" onclick="editTx('${tx.id}')">ແກ້</button>
+          <button type="button" class="mbtn" onclick="delTx('${tx.id}')">ລົບ</button>
+        `;
+
+      return `
+        <div class="tx-row">
+          <div class="tx-row-top">
+            <div>
+              <div class="tx-name">${tx.title}</div>
+              <div class="tx-sub">${tx.date} • <strong>${typeBadgeLabel}</strong> • ${tx.category} • ${personText}</div>
+            </div>
+            <div class="${isIncome ? 'amt-in' : 'amt-ex'}" style="${tx.status === 'cancelled' || tx.status === 'rejected' ? 'opacity:0.5; text-decoration:line-through;' : ''}">
+              ${isIncome ? '+' : '-'}${kip(tx.amount)}
+            </div>
+          </div>
+          <div class="tx-row-foot">
+            <div>${statusTag(tx.status)} <span style="font-size:11px; color:var(--ink-soft); margin-left:4px;">${tx.code}</span></div>
+            <div class="mini-actions">${btns}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function setHomeChip(c) {
+      homeChip = c;
+      document.querySelectorAll('#homeChips .ftab').forEach((el) => el.classList.toggle('active', el.dataset.chip === c));
+      renderHome();
+    }
+
+    function setDocChip(c) {
+      docChip = c;
+      document.querySelectorAll('#docChips .ftab').forEach((el) => el.classList.toggle('active', el.dataset.dchip === c));
+      renderDocs();
+    }
+
+    function getSelectedYearValue() {
+      const ySel = getEl('yearSelect');
+      const v = ySel ? Number(ySel.value) : 2026;
+      return Number.isFinite(v) && v > 0 ? v : 2026;
+    }
+
+    function renderHome() {
+      const allTx = state.transactions.map(normalizeTransaction);
+      const years = Array.from(new Set([2026, ...allTx.map(extractYear)])).sort((a, b) => b - a);
+      const ySel = getEl('yearSelect');
+      let yr = 2026;
+      if (ySel) {
+        const curY = Number(ySel.value) || years[0];
+        ySel.innerHTML = years.map((y) => `<option value="${y}">ປີ ${y}</option>`).join('');
+        ySel.value = years.includes(curY) ? String(curY) : String(years[0]);
+        yr = Number(ySel.value) || years[0];
+      }
+
+      const yearTx = allTx.filter((t) => extractYear(t) === yr);
+      const inc = yearTx.filter(isIncomeInScope).reduce((s, t) => s + Number(t.amount || 0), 0);
+      const exp = yearTx.filter(isExpenseInScope).reduce((s, t) => s + Number(t.amount || 0), 0);
+      const pending = allTx.filter(isPendingExpense).length;
+
+      setText('statBalance', kip(inc - exp));
+      setText('statIncome', kip(inc));
+      setText('statExpense', kip(exp));
+      setText('statPending', `${pending} ລາຍການ`);
+
+      setText(
+        'homeBudgetAlertText',
+        exp > inc
+          ? `⚠️ ລາຍຈ່າຍປີ ${yr} ເກີນລາຍຮັບ ${kip(exp - inc)}`
+          : `✓ ຍອດປີ ${yr} ປົກກະຕິ (ຄົງເຫຼືອ ${kip(inc - exp)})`
+      );
+
+      let list = allTx.slice();
+      if (homeChip !== 'all') list = list.filter((t) => t.status === homeChip);
+      list = list.slice(0, 8);
+
+      setHtml(
+        'homeTxList',
+        list.length
+          ? `<div class="tx-journal">${list.map(txRowHTML).join('')}</div>`
+          : `<div class="panel empty-box">ບໍ່ມີລາຍການໃນໝວດນີ້</div>`
+      );
+    }
+
+    function renderDocs() {
+      const q = (getEl('docSearch')?.value || '').trim().toLowerCase();
+      const tp = getEl('docTypeFilter')?.value || 'all';
+      document.querySelectorAll('#docChips .ftab').forEach((el) => el.classList.toggle('active', el.dataset.dchip === docChip));
+
+      const filtered = state.transactions.map(normalizeTransaction).filter((t) => {
+        if (docChip !== 'all' && t.status !== docChip) return false;
+        if (tp !== 'all' && t.type !== tp) return false;
+        if (q && !`${t.code} ${t.title} ${t.requester} ${t.category} ${t.note || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      setHtml(
+        'docsTxList',
+        filtered.length
+          ? `<div class="tx-journal">${filtered.map(txRowHTML).join('')}</div>`
+          : `<div class="panel empty-box">ບໍ່ພົບລາຍການ</div>`
+      );
+    }
+
+    function populateReq() {
+      const sel = getEl('txRequester');
+      if (!sel) return;
+      const u = me();
+      sel.innerHTML = state.users.map((x) => `<option value="${x.displayName}">${x.displayName}</option>`).join('');
+      if (u && u.displayName) sel.value = u.displayName;
+    }
+
+    function syncFormByType(preferredStatus = '') {
+      const type = getEl('txType')?.value || 'request';
+      const statusSel = getEl('txStatus');
+      const reqLabel = getEl('txRequesterLabel');
+      const catSel = getEl('txCategory');
+      const idInput = getEl('txId');
+      if (!statusSel) return;
+
+      if (type === 'income') {
+        if (reqLabel) reqLabel.textContent = 'ຜູ້ບັນທຶກລາຍຮັບ';
+        statusSel.innerHTML = `
+          <option value="recorded">ຮັບເງິນແລ້ວ (ບັນທຶກແລ້ວ)</option>
+          <option value="cancelled">ຍົກເລີກລາຍການ</option>
+        `;
+        statusSel.value = preferredStatus === 'cancelled' ? 'cancelled' : 'recorded';
+        if (catSel && (!idInput || !idInput.value)) catSel.value = 'ເງິນເດືອນ / ລາຍໄດ້ປະຈຳ';
+      } else if (type === 'expense') {
+        if (reqLabel) reqLabel.textContent = 'ຜູ້ບັນທຶກລາຍຈ່າຍ';
+        statusSel.innerHTML = `
+          <option value="approved">ອະນຸມັດແລ້ວ / ຈ່າຍແລ້ວ</option>
+          <option value="rejected">ປະຕິເສດ</option>
+        `;
+        statusSel.value = preferredStatus === 'rejected' ? 'rejected' : 'approved';
+        if (catSel && (!idInput || !idInput.value)) catSel.value = 'ອາຫານ ແລະ ຂອງກິນ';
+      } else {
+        if (reqLabel) reqLabel.textContent = 'ຜູ້ຂໍເບີກຈ່າຍ';
+        statusSel.innerHTML = `
+          <option value="pending">ລໍຖ້າອະນຸມັດ</option>
+          <option value="reviewing">ກຳລັງພິຈາລະນາ</option>
+          <option value="approved">ອະນຸມັດແລ້ວ</option>
+          <option value="rejected">ປະຕິເສດ</option>
+        `;
+        const validRequestStatuses = ['pending', 'reviewing', 'approved', 'rejected'];
+        statusSel.value = validRequestStatuses.includes(preferredStatus) ? preferredStatus : 'pending';
+        if (catSel && (!idInput || !idInput.value)) catSel.value = 'ອາຫານ ແລະ ຂອງກິນ';
+      }
+    }
+    function resetForm(defaultType = 'request', statusPreset = '', lockTypeField = false) {
+      const cleanType = ['request', 'expense', 'income'].includes(defaultType) ? defaultType : 'request';
+      if (getEl('txId')) getEl('txId').value = '';
+      if (getEl('txType')) getEl('txType').value = cleanType;
+      getEl('txTypeField')?.classList.toggle('hidden', Boolean(lockTypeField));
+      syncFormByType(statusPreset);
+      if (getEl('txDate')) getEl('txDate').value = new Date().toISOString().slice(0, 10);
+      if (getEl('txAmount')) getEl('txAmount').value = '';
+      if (getEl('txTitle')) getEl('txTitle').value = '';
+      if (getEl('txReceipt')) getEl('txReceipt').value = '';
+      if (getEl('txNote')) getEl('txNote').value = '';
+      if (cleanType === 'income') {
+        setText('formHeading', 'ບັນທຶກລາຍຮັບໃໝ່');
+      } else if (cleanType === 'expense') {
+        setText('formHeading', 'ບັນທຶກລາຍຈ່າຍໃໝ່');
+      } else {
+        setText('formHeading', 'ສ້າງໃບຂໍເບີກຈ່າຍໃໝ່');
+      }
+      getEl('cancelEditBtn')?.classList.add('hidden');
+      populateReq();
+    }
+
+    function nextCode(type, dateStr) {
+      const yr = typeof dateStr === 'string' && dateStr.length >= 4 ? dateStr.slice(0, 4) : '2026';
+      const pre = type === 'income' ? 'INC' : (type === 'request' ? 'REQ' : 'EXP');
+      const n = state.transactions.filter((t) => String(t.code || '').startsWith(`${pre}-${yr}`)).length + 1;
+      return `${pre}-${yr}-${String(n).padStart(3, '0')}`;
+    }
+
+    getEl('txForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = getEl('txId')?.value || '';
+      const type = getEl('txType')?.value || 'request';
+      const status = getEl('txStatus')?.value || (type === 'income' ? 'recorded' : (type === 'expense' ? 'approved' : 'pending'));
+      const date = getEl('txDate')?.value || new Date().toISOString().slice(0, 10);
+      const amount = Number(getEl('txAmount')?.value || 0);
+      const title = (getEl('txTitle')?.value || '').trim();
+      const category = getEl('txCategory')?.value || 'ອື່ນໆ';
+      const requester = getEl('txRequester')?.value || 'ສະມາຊິກ 1';
+      const receiptNo = (getEl('txReceipt')?.value || '').trim();
+      const note = (getEl('txNote')?.value || '').trim();
+      const u = me();
+      const actorName = u ? u.displayName : requester;
+
+      const mPart = extractMonth({ date });
+      if (mPart) selectedExpenseMonth = mPart;
+
+      if (id) {
+        const idx = state.transactions.findIndex((t) => t.id === id);
+        if (idx !== -1) {
+          const old = state.transactions[idx];
+          const approver = type !== 'income' && (status === 'approved' || status === 'rejected') ? old.approver || actorName : '';
+          state.transactions[idx] = normalizeTransaction({ ...old, type, status, date, amount, title, category, requester, approver, receiptNo, note });
+          logAction('ແກ້ໄຂລາຍການ', `${old.code} - ${title}`);
+        }
+      } else {
+        const code = nextCode(type, date);
+        const approver = type !== 'income' && (status === 'approved' || status === 'rejected') ? actorName : '';
+        state.transactions.unshift(normalizeTransaction({ id: 't_' + Date.now(), code, type, status, title, amount, date, category, requester, approver, receiptNo, note }));
+        logAction('ສ້າງລາຍການ', `${code} - ${title} (${kip(amount)})`);
+      }
+
+      saveState();
+      toast(`ບັນທຶກ${type === 'income' ? 'ລາຍຮັບ' : (type === 'request' ? 'ໃບຂໍເບີກຈ່າຍ' : 'ລາຍຈ່າຍ')} "${title}" (${kip(amount)}) ແລ້ວ`);
+      resetForm('request');
+      openTab('home');
+      if (state.sheetUrl) await pushSheet(false);
+    });
+
+    function editTx(id) {
+      const t = state.transactions.find((x) => x.id === id);
+      if (!t) return;
+      openTab('create');
+      getEl('txTypeField')?.classList.remove('hidden');
+      if (getEl('txId')) getEl('txId').value = t.id;
+      if (getEl('txType')) getEl('txType').value = t.type;
+      syncFormByType(t.status);
+      if (getEl('txDate')) getEl('txDate').value = t.date;
+      if (getEl('txAmount')) getEl('txAmount').value = t.amount;
+      if (getEl('txTitle')) getEl('txTitle').value = t.title;
+      if (getEl('txCategory')) getEl('txCategory').value = t.category;
+      if (getEl('txRequester')) getEl('txRequester').value = t.requester;
+      if (getEl('txReceipt')) getEl('txReceipt').value = t.receiptNo || '';
+      if (getEl('txNote')) getEl('txNote').value = t.note || '';
+      setText('formHeading', `ແກ້ໄຂ ${t.code}`);
+      getEl('cancelEditBtn')?.classList.remove('hidden');
+    }
+
+    function delTx(id) {
+      const t = state.transactions.find((x) => x.id === id);
+      if (!t) return;
+      showInlineConfirm(`ລົບລາຍການ "${t.title}"?`, async () => {
+        state.transactions = state.transactions.filter((x) => x.id !== id);
+        logAction('ລົບລາຍການ', `${t.code} - ${t.title}`);
+        saveState();
+        renderAll();
+        toast('ລົບລາຍການແລ້ວ');
+        if (state.sheetUrl) await pushSheet(false);
+      });
+    }
+
+    async function setStatus(id, st) {
+      const t = state.transactions.find((x) => x.id === id);
+      const u = me();
+      if (!t || !u) return;
+      t.status = st;
+      t.approver = t.type === 'expense' && (st === 'approved' || st === 'rejected') ? u.displayName : '';
+      logAction('ອັບເດດສະຖານະ', `${t.code} -> ${statusLabel(st)}`);
+      saveState();
+      renderAll();
+      toast('ອັບເດດສະຖານະແລ້ວ');
+      if (state.sheetUrl) await pushSheet(false);
+    }
+
+    function openVoucher(id) {
+      const t = state.transactions.find((x) => x.id === id);
+      if (!t) return;
+      getEl('modalCsvBtn')?.classList.add('hidden');
+      getEl('voucherPngPreviewBox')?.classList.add('hidden');
+      const isIncome = t.type === 'income';
+      const titleDoc = isIncome ? 'ໃບສຳຄັນຮັບເງິນ' : 'ໃບຂໍເບີກຈ່າຍ / ໃບສຳຄັນຈ່າຍ';
+      const leftSigner = isIncome ? t.requester : (t.approver || '................');
+      const rightSigner = t.requester;
+
+      currentDocExportSpec = {
+        filename: `${t.code}.png`,
+        accent: '#1f3a52',
+        title: titleDoc,
+        subtitle: `ເລກທີ: ${t.code} • ວັນທີ: ${t.date}`,
+        summaryCards: [
+          { label: 'ຈຳນວນເງິນ', value: kip(t.amount), color: isIncome ? '#1b6b45' : '#b83227', bg: '#f7f5f0' },
+          { label: 'ສະຖານະ', value: statusLabel(t.status), color: '#1e2421', bg: '#f7f5f0' }
+        ],
+        sections: [{
+          heading: 'ລາຍລະອຽດ',
+          rows: [
+            ['ລາຍການ', t.title],
+            ['ໝວດໝູ່', t.category],
+            ['ຜູ້ບັນທຶກ/ຂໍເບີກ', t.requester],
+            ...(t.note ? [['ໝາຍເຫດ', t.note]] : [])
+          ]
+        }],
+        leftSignerTitle: 'ຜູ້ອະນຸມັດ/ຮັບຮອງ',
+        leftSignerName: leftSigner,
+        rightSignerTitle: 'ຜູ້ສະຫຼຸບ',
+        rightSignerName
+      };
+
+      setHtml('voucherPrintBody', `
+        <div class="voucher">
+          <div class="a4-page-header"><span>ເລກທີ: ${t.code}</span><span>ວັນທີ: ${t.date}</span></div>
+          <div style="text-align:center; border-bottom:1.5px solid #1f2937; padding-bottom:8px; margin-bottom:10px;">
+            <div style="font-size:15px; font-weight:700;">${titleDoc}</div>
+          </div>
+          <p style="margin-bottom:4px;"><strong>ລາຍການ:</strong> ${t.title}</p>
+          <p style="margin-bottom:4px;"><strong>ໝວດໝູ່:</strong> ${t.category}</p>
+          <p style="margin-bottom:4px;"><strong>ຈຳນວນເງິນ:</strong> ${kip(t.amount)}</p>
+          <p style="margin-bottom:4px;"><strong>ສະຖານະ:</strong> ${statusLabel(t.status)}</p>
+          <p style="margin-bottom:4px;"><strong>ຜູ້ບັນທຶກ/ຂໍເບີກ:</strong> ${t.requester}</p>
+          ${t.note ? `<p style="margin-bottom:4px;"><strong>ໝາຍເຫດ:</strong> ${t.note}</p>` : ''}
+          ${buildSignatureBlockHtml('ຜູ້ອະນຸມັດ/ຮັບຮອງ', leftSigner, 'ຜູ້ສະຫຼຸບ', rightSigner)}
+        </div>
+      `);
+      getEl('voucherModal')?.classList.remove('hidden');
+    }
+
+    function buildReportPickerControls(mode, activeMonth, activeYear) {
+      const mNamesFull = ['ມັງກອນ','ກຸມພາ','ມີນາ','ເມສາ','ພຶດສະພາ','ມິຖຸນາ','ກໍລະກົດ','ສິງຫາ','ກັນຍາ','ຕຸລາ','ພະຈິກ','ທັນວາ'];
+      const years = Array.from(new Set([2026, ...state.transactions.map(extractYear)])).sort((a, b) => b - a);
+      const monthOptions = mNamesFull.map((mName, idx) => {
+        const mCode = String(idx + 1).padStart(2, '0');
+        return `<option value="${mCode}" ${mCode === activeMonth ? 'selected' : ''}>ເດືອນ ${idx + 1} (${mName})</option>`;
+      }).join('');
+      const yearOptions = years.map((y) => `<option value="${y}" ${Number(y) === Number(activeYear) ? 'selected' : ''}>ປີ ${y}</option>`).join('');
+
+      return `
+        <div class="report-picker-bar no-print">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-sm ${mode === 'month' ? 'btn-primary' : ''}" onclick="openMonthlyExpenseReport(selectedExpenseMonth)">ລາຍເດືອນ</button>
+            <button type="button" class="btn btn-sm ${mode === 'year' ? 'btn-primary' : ''}" onclick="openYearlyExpenseReport()">ລາຍປີ</button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            ${mode === 'month'
+              ? `<select class="month-pick" aria-label="ເລືອກເດືອນ" onchange="selectedExpenseMonth = this.value; openMonthlyExpenseReport(this.value);">${monthOptions}</select>`
+              : ''}
+            <select class="month-pick" aria-label="ເລືອກປີ" onchange="syncYearFromReport(this.value, '${mode}')">${yearOptions}</select>
+          </div>
+        </div>
+      `;
+    }
+
+    function syncYearFromReport(newYear, mode) {
+      const ySel = getEl('yearSelect');
+      if (ySel) ySel.value = String(newYear);
+      renderHome();
+      if (mode === 'year') openYearlyExpenseReport();
+      else openMonthlyExpenseReport(selectedExpenseMonth);
+    }
+
+    function openMonthlyExpenseReport(monthStr = selectedExpenseMonth) {
+      currentReportMode = 'month';
+      const mNamesFull = ['ມັງກອນ','ກຸມພາ','ມີນາ','ເມສາ','ພຶດສະພາ','ມິຖຸນາ','ກໍລະກົດ','ສິງຫາ','ກັນຍາ','ຕຸລາ','ພະຈິກ','ທັນວາ'];
+      const safeMonth = /^(0[1-9]|1[0-2])$/.test(monthStr) ? monthStr : '12';
+      selectedExpenseMonth = safeMonth;
+      const monthName = mNamesFull[Number(safeMonth) - 1];
+      const yr = getSelectedYearValue();
+
+      const allTx = state.transactions.map(normalizeTransaction);
+      const monthIncomeItems = allTx.filter((t) => extractYear(t) === yr && extractMonth(t) === safeMonth && isIncomeInScope(t));
+      const monthExpenseItems = allTx.filter((t) => extractYear(t) === yr && extractMonth(t) === safeMonth && isExpenseInScope(t));
+
+      const totalMonthInc = monthIncomeItems.reduce((s, t) => s + Number(t.amount || 0), 0);
+      const totalMonthExp = monthExpenseItems.reduce((s, t) => s + Number(t.amount || 0), 0);
+      const netMonth = totalMonthInc - totalMonthExp;
+      const u = me();
+      const rightSignerName = u ? u.displayName : '................';
+
+      const catTotals = {};
+      monthExpenseItems.forEach((it) => {
+        const cat = it.category || 'ອື່ນໆ';
+        catTotals[cat] = (catTotals[cat] || 0) + Number(it.amount || 0);
+      });
+
+      getEl('voucherPngPreviewBox')?.classList.add('hidden');
+      const csvBtn = getEl('modalCsvBtn');
+      if (csvBtn) {
+        csvBtn.classList.remove('hidden');
+        csvBtn.onclick = () => exportCSV();
+      }
+
+      currentDocExportSpec = {
+        filename: `monthly-bill-${yr}-${safeMonth}.png`,
+        accent: '#1d5c3b',
+        title: `ໃບບິນສະຫຼຸບລາຍຮັບ - ລາຍຈ່າຍ ປະຈຳເດືອນ ${monthName} ${yr}`,
+        subtitle: `ບັນຊີຄົວເຮືອນ • ສະເພາະລາຍການທີ່ບັນທຶກ / ອະນຸມັດແລ້ວ`,
+        summaryCards: [
+          { label: `ລາຍຮັບເດືອນ (${monthIncomeItems.length})`, value: `+${kip(totalMonthInc)}`, color: '#1b6b45', bg: '#e7f4ed' },
+          { label: `ລາຍຈ່າຍເດືອນ (${monthExpenseItems.length})`, value: `-${kip(totalMonthExp)}`, color: '#b83227', bg: '#fbeceb' },
+          { label: 'ຄົງເຫຼືອ', value: `${netMonth >= 0 ? '+' : ''}${kip(netMonth)}`, color: netMonth >= 0 ? '#1b6b45' : '#b83227', bg: '#f7f5f0' }
+        ],
+        sections: [
+          {
+            heading: `1. ລາຍການລາຍຮັບພາຍໃນເດືອນ (${monthIncomeItems.length} ລາຍການ • ລວມ +${kip(totalMonthInc)})`,
+            rows: monthIncomeItems.length
+              ? monthIncomeItems.map((it) => [`${formatDisplayDate(it.date)} • ${it.title} (${it.category})`, `+${kip(it.amount)}`])
+              : [['ບໍ່ມີລາຍການລາຍຮັບໃນເດືອນນີ້', kip(0)]],
+            footer: ['ລວມລາຍຮັບປະຈຳເດືອນ', `+${kip(totalMonthInc)}`]
+          },
+          {
+            heading: `2. ລາຍການລາຍຈ່າຍພາຍໃນເດືອນ (${monthExpenseItems.length} ລາຍການ • ລວມ -${kip(totalMonthExp)})`,
+            rows: monthExpenseItems.length
+              ? monthExpenseItems.map((it) => [`${formatDisplayDate(it.date)} • ${it.title} (${it.category})`, `-${kip(it.amount)}`])
+              : [['ບໍ່ມີລາຍການລາຍຈ່າຍໃນເດືອນນີ້', kip(0)]],
+            footer: ['ລວມລາຍຈ່າຍປະຈຳເດືອນ', `-${kip(totalMonthExp)}`]
+          },
+          ...(Object.keys(catTotals).length ? [{
+            heading: `3. ສະຫຼຸບລາຍຈ່າຍແຍກຕາມໝວດໝູ່`,
+            rows: Object.entries(catTotals).map(([cat, amt]) => [cat, `-${kip(amt)}`])
+          }] : [])
+        ],
+        leftSignerTitle: 'ຜູ້ອະນຸມັດ/ຮັບຮອງ',
+        leftSignerName: '................',
+        rightSignerTitle: 'ຜູ້ສະຫຼຸບ',
+        rightSignerName
+      };
+
+      setHtml(
+        'voucherPrintBody',
+        renderPaginatedA4Html(
+          currentDocExportSpec,
+          buildReportPickerControls('month', safeMonth, yr)
+        )
+      );
+      getEl('voucherModal')?.classList.remove('hidden');
+    }
+
+    function openYearlyExpenseReport() {
+      currentReportMode = 'year';
+      const mNamesShort = ['ມ.ກ.','ກ.ພ.','ມີ.ນ.','ເມ.ສ.','ພ.ພ.','ມິ.ຖ.','ກ.ລ.','ສ.ຫ.','ກ.ຍ.','ຕ.ລ.','ພ.ຈ.','ທ.ວ.'];
+      const yr = getSelectedYearValue();
+      const allTx = state.transactions.map(normalizeTransaction);
+      const yearIncomes = allTx.filter((t) => extractYear(t) === yr && isIncomeInScope(t));
+      const yearExpenses = allTx.filter((t) => extractYear(t) === yr && isExpenseInScope(t));
+      const totalYearInc = yearIncomes.reduce((s, t) => s + Number(t.amount || 0), 0);
+      const totalYearExp = yearExpenses.reduce((s, t) => s + Number(t.amount || 0), 0);
+      const netYear = totalYearInc - totalYearExp;
+      const u = me();
+      const rightSignerName = u ? u.displayName : '................';
+
+      getEl('voucherPngPreviewBox')?.classList.add('hidden');
+      const csvBtn = getEl('modalCsvBtn');
+      if (csvBtn) {
+        csvBtn.classList.remove('hidden');
+        csvBtn.onclick = () => exportCSV();
+      }
+
+      const monthRows = mNamesShort.map((mLabel, idx) => {
+        const mStr = String(idx + 1).padStart(2, '0');
+        const mInc = yearIncomes.filter((t) => extractMonth(t) === mStr).reduce((s, t) => s + Number(t.amount || 0), 0);
+        const mExp = yearExpenses.filter((t) => extractMonth(t) === mStr).reduce((s, t) => s + Number(t.amount || 0), 0);
+        return { mLabel, mInc, mExp, mNet: mInc - mExp };
+      });
+
+      const catTotals = {};
+      yearExpenses.forEach((it) => {
+        const cat = it.category || 'ອື່ນໆ';
+        catTotals[cat] = (catTotals[cat] || 0) + Number(it.amount || 0);
+      });
+
+      currentDocExportSpec = {
+        filename: `yearly-statement-${yr}.png`,
+        accent: '#1d5c3b',
+        title: `ບົດລາຍງານສະຫຼຸບລາຍຮັບ - ລາຍຈ່າຍ ປະຈຳປີ ${yr}`,
+        subtitle: `ບັນຊີຄົວເຮືອນ • ລາຍລະອຽດຄົບຖ້ວນປະຈຳປີ`,
+        summaryCards: [
+          { label: `ລາຍຮັບປີ ${yr} (${yearIncomes.length})`, value: `+${kip(totalYearInc)}`, color: '#1b6b45', bg: '#e7f4ed' },
+          { label: `ລາຍຈ່າຍປີ ${yr} (${yearExpenses.length})`, value: `-${kip(totalYearExp)}`, color: '#b83227', bg: '#fbeceb' },
+          { label: 'ຄົງເຫຼືອ', value: `${netYear >= 0 ? '+' : ''}${kip(netYear)}`, color: netYear >= 0 ? '#1b6b45' : '#b83227', bg: '#f7f5f0' }
+        ],
+        sections: [
+          {
+            heading: `1. ສະຫຼຸບ 12 ເດືອນ (ປີ ${yr})`,
+            rows: monthRows.map((r) => [`${r.mLabel} ${yr} (ຮັບ +${kip(r.mInc)} | ຈ່າຍ -${kip(r.mExp)})`, `${r.mNet >= 0 ? '+' : ''}${kip(r.mNet)}`]),
+            footer: [`ລວມປີ ${yr}`, `${netYear >= 0 ? '+' : ''}${kip(netYear)}`]
+          },
+          ...(Object.keys(catTotals).length ? [{
+            heading: `2. ສະຫຼຸບລາຍຈ່າຍປະຈຳປີ ${yr} ແຍກຕາມໝວດໝູ່`,
+            rows: Object.entries(catTotals).map(([cat, amt]) => [`${cat} (${totalYearExp > 0 ? Math.round((amt / totalYearExp) * 100) + '%' : '0%'})`, `-${kip(amt)}`])
+          }] : []),
+          {
+            heading: `3. ລາຍການລາຍຮັບທັງໝົດພາຍໃນປີ ${yr} (${yearIncomes.length} ລາຍການ)`,
+            rows: yearIncomes.length ? yearIncomes.map((it) => [`${formatDisplayDate(it.date)} • ${it.title} (${it.category})`, `+${kip(it.amount)}`]) : [['ບໍ່ມີລາຍຮັບ', kip(0)]],
+            footer: [`ລວມລາຍຮັບປີ ${yr}`, `+${kip(totalYearInc)}`]
+          },
+          {
+            heading: `4. ລາຍການລາຍຈ່າຍທັງໝົດພາຍໃນປີ ${yr} (${yearExpenses.length} ລາຍການ)`,
+            rows: yearExpenses.length ? yearExpenses.map((it) => [`${formatDisplayDate(it.date)} • ${it.title} (${it.category})`, `-${kip(it.amount)}`]) : [['ບໍ່ມີລາຍຈ່າຍ', kip(0)]],
+            footer: [`ລວມລາຍຈ່າຍປີ ${yr}`, `-${kip(totalYearExp)}`]
+          }
+        ],
+        leftSignerTitle: 'ຜູ້ອະນຸມັດ/ຮັບຮອງ',
+        leftSignerName: '................',
+        rightSignerTitle: 'ຜູ້ສະຫຼຸບ',
+        rightSignerName
+      };
+
+      setHtml(
+        'voucherPrintBody',
+        renderPaginatedA4Html(
+          currentDocExportSpec,
+          buildReportPickerControls('year', selectedExpenseMonth, yr)
+        )
+      );
+      getEl('voucherModal')?.classList.remove('hidden');
+    }
+
+    function downloadVoucherImage() {
+      const spec = currentDocExportSpec;
+      if (!spec) return;
+      try {
+        /* ແບ່ງໜ້າ A4 ແນວຕັ້ງ (Portrait 794x1123px) ອັດຕະໂນມັດເມື່ອລາຍການຫຼາຍ */
+        const pages = paginateReportSpec(spec);
+        const totalPages = pages.length;
+        const width = 794, height = 1123, pad = 34, innerW = width - pad * 2, scale = 2;
+        const fontFamily = "'Noto Sans Lao', sans-serif";
+        const container = getEl('voucherPngPagesContainer');
+        if (container) container.innerHTML = '';
+
+        const baseName = (spec.filename || 'statement.png').replace(/\.png$/i, '');
+
+        pages.forEach((pg, pIdx) => {
+          const isFirst = pIdx === 0;
+          const isLast = pIdx === totalPages - 1;
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width * scale;
+          canvas.height = height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.scale(scale, scale);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+          ctx.strokeStyle = '#1d5c3b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(16, 16, width - 32, height - 32);
+
+          /* ເລກໜ້າດ້ານເທິງ A4 */
+          ctx.fillStyle = '#4e6357';
+          ctx.font = `12px ${fontFamily}`;
+          ctx.textAlign = 'left';
+          ctx.fillText('ຂະໜາດ A4 (ແນວຕັ້ງ)', pad, 38);
+          ctx.textAlign = 'right';
+          ctx.fillText(`ໜ້າທີ ${pIdx + 1} / ${totalPages}`, width - pad, 38);
+
+          let y = 66;
+          if (isFirst) {
+            ctx.fillStyle = spec.accent || '#1d5c3b';
+            ctx.font = `bold 19px ${fontFamily}`;
+            ctx.textAlign = 'center';
+            ctx.fillText(spec.title, width / 2, y);
+            y += 22;
+            ctx.fillStyle = '#4e6357';
+            ctx.font = `13px ${fontFamily}`;
+            ctx.fillText(spec.subtitle, width / 2, y);
+            y += 18;
+
+            if (spec.summaryCards && spec.summaryCards.length) {
+              const cols = spec.summaryCards.length;
+              const gap = 10;
+              const boxW = (innerW - gap * (cols - 1)) / cols;
+              spec.summaryCards.forEach((c, cIdx) => {
+                const bx = pad + cIdx * (boxW + gap);
+                ctx.fillStyle = c.bg || '#f7f5f0';
+                ctx.fillRect(bx, y, boxW, 54);
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.strokeRect(bx, y, boxW, 54);
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#16261d';
+                ctx.font = `12px ${fontFamily}`;
+                ctx.fillText(c.label, bx + 10, y + 20);
+                ctx.fillStyle = c.color || '#16261d';
+                ctx.font = `bold 15px ${fontFamily}`;
+                ctx.fillText(c.value, bx + 10, y + 42);
+              });
+              y += 68;
+            }
+          } else {
+            ctx.fillStyle = '#1d5c3b';
+            ctx.font = `bold 14.5px ${fontFamily}`;
+            ctx.textAlign = 'left';
+            ctx.fillText(`${spec.title} (ໜ້າທີ ${pIdx + 1}/${totalPages})`, pad, y);
+            y += 16;
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.moveTo(pad, y);
+            ctx.lineTo(width - pad, y);
+            ctx.stroke();
+            y += 16;
+          }
+
+          pg.sections.forEach((sec) => {
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#16261d';
+            ctx.font = `bold 13.5px ${fontFamily}`;
+            ctx.fillText(sec.heading, pad, y + 14);
+            y += 20;
+
+            sec.rows.forEach(([l, r], idx) => {
+              ctx.fillStyle = idx % 2 === 0 ? '#f7faf7' : '#ffffff';
+              ctx.fillRect(pad, y, innerW, 25);
+              ctx.strokeStyle = '#d5dfd8';
+              ctx.strokeRect(pad, y, innerW, 25);
+
+              ctx.fillStyle = '#16261d';
+              ctx.font = `12.5px ${fontFamily}`;
+              ctx.textAlign = 'left';
+              const maxChars = 66;
+              const leftLabel = String(l).length > maxChars ? String(l).slice(0, maxChars - 1) + '…' : String(l);
+              ctx.fillText(leftLabel, pad + 10, y + 17);
+
+              const rStr = String(r);
+              ctx.fillStyle = rStr.startsWith('+') ? '#166534' : (rStr.startsWith('-') ? '#b42318' : '#16261d');
+              ctx.font = `bold 12.5px ${fontFamily}`;
+              ctx.textAlign = 'right';
+              ctx.fillText(rStr, width - pad - 10, y + 17);
+              y += 25;
+            });
+
+            if (sec.footer) {
+              ctx.fillStyle = '#eef4ef';
+              ctx.fillRect(pad, y, innerW, 25);
+              ctx.strokeStyle = '#9fb8a8';
+              ctx.strokeRect(pad, y, innerW, 25);
+              ctx.fillStyle = '#16261d';
+              ctx.font = `bold 12.5px ${fontFamily}`;
+              ctx.textAlign = 'left';
+              ctx.fillText(sec.footer[0], pad + 10, y + 17);
+              ctx.textAlign = 'right';
+              ctx.fillText(sec.footer[1], width - pad - 10, y + 17);
+              y += 25;
+            }
+            y += 8;
+          });
+
+          if (isLast) {
+            /* ວາງລາຍເຊັນຢູ່ທ້າຍໜ້າສຸດທ້າຍຂອງ A4 */
+            let sigY = height - 155;
+            const lc = pad + innerW * 0.25, rc = pad + innerW * 0.75;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#16261d';
+            ctx.font = `bold 13.5px ${fontFamily}`;
+            ctx.fillText(spec.leftSignerTitle, lc, sigY);
+            ctx.fillText(spec.rightSignerTitle, rc, sigY);
+            sigY += 56;
+            ctx.strokeStyle = '#6b7280';
+            ctx.beginPath();
+            ctx.moveTo(lc - 105, sigY); ctx.lineTo(lc + 105, sigY);
+            ctx.moveTo(rc - 105, sigY); ctx.lineTo(rc + 105, sigY);
+            ctx.stroke();
+            sigY += 20;
+            ctx.font = `13px ${fontFamily}`;
+            ctx.fillText(spec.leftSignerName, lc, sigY);
+            ctx.fillText(spec.rightSignerName, rc, sigY);
+          } else {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#4e6357';
+            ctx.font = `12px ${fontFamily}`;
+            ctx.fillText(`ມີຕໍ່ໜ້າທີ ${pIdx + 2} →`, width - pad, height - 34);
+          }
+
+          const dataUrl = canvas.toDataURL('image/png');
+          if (container) {
+            const wrap = document.createElement('div');
+            wrap.style.width = '100%';
+            const lbl = document.createElement('div');
+            lbl.style.fontSize = '11.5px';
+            lbl.style.fontWeight = '700';
+            lbl.style.margin = '4px 0';
+            lbl.textContent = `ໜ້າທີ ${pIdx + 1} / ${totalPages}`;
+            const img = document.createElement('img');
+            img.src = dataUrl;
+            img.alt = `ໜ້າທີ ${pIdx + 1}`;
+            img.style.maxWidth = '100%';
+            img.style.height = 'auto';
+            img.style.border = '1px solid #cbd5e1';
+            img.style.background = '#fff';
+            wrap.appendChild(lbl);
+            wrap.appendChild(img);
+            container.appendChild(wrap);
+          }
+
+          const link = document.createElement('a');
+          link.href = dataUrl;
+          link.download = totalPages > 1 ? `${baseName}-page-${pIdx + 1}.png` : `${baseName}.png`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        });
+
+        setText(
+          'voucherPngPreviewLabel',
+          totalPages > 1
+            ? `ສ້າງຮູບພາບ A4 ແນວຕັ້ງແລ້ວ (${totalPages} ໜ້າ) — ກົດຄ້າງທີ່ແຕ່ລະໜ້າເພື່ອບັນທຶກໄດ້ເລີຍ`
+            : 'ສ້າງຮູບພາບ PNG ແລ້ວ (ກົດຄ້າງທີ່ຮູບລຸ່ມນີ້ເພື່ອບັນທຶກໄດ້ເລີຍ)'
+        );
+        getEl('voucherPngPreviewBox')?.classList.remove('hidden');
+        toast(totalPages > 1 ? `ແບ່ງເປັນ ${totalPages} ໜ້າ A4 ແລ້ວ` : 'ສ້າງຮູບແນວຕັ້ງ PNG ແລ້ວ');
+      } catch (e) {
+        toast('ກະລຸນາກົດ ພິມ / PDF');
+      }
+    }
+
+    function closeVoucher() {
+      getEl('voucherModal')?.classList.add('hidden');
+    }
+
+    function renderSettings() {
+      setHtml('usersList', state.users.map((u) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px;">
+          <div><strong>${u.displayName}</strong> <span style="color:var(--ink-soft);">(${u.username})</span></div>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="btn btn-sm" onclick="editUser('${u.id}')">ແກ້</button>
+            ${state.users.length > 1 && u.id !== state.currentUserId ? `<button type="button" class="btn btn-sm" onclick="delUser('${u.id}')">ລົບ</button>` : ''}
+          </div>
+        </div>
+      `).join(''));
+
+      setHtml('auditList', state.auditLogs.slice(0, 15).map((l) => `
+        <div style="padding:6px 0; border-bottom:1px solid var(--line); font-size:12px;">
+          <strong>${l.actor}</strong> • ${l.action} — ${l.detail} <span style="color:var(--ink-soft);">(${l.time})</span>
+        </div>
+      `).join(''));
+    }
+
+    getEl('userForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = getEl('editUserId')?.value || '';
+      const username = (getEl('uName')?.value || '').trim();
+      const password = (getEl('uPass')?.value || '').trim();
+      const displayName = (getEl('uDisplay')?.value || '').trim();
+      if (id) {
+        const idx = state.users.findIndex((x) => x.id === id);
+        if (idx !== -1) state.users[idx] = { ...state.users[idx], username, password, displayName };
+      } else {
+        state.users.push({ id: 'u_' + Date.now(), username, password, displayName, active: true });
+      }
+      saveState();
+      resetUserForm();
+      renderAll();
+      toast('ບັນທຶກຜູ້ໃຊ້ແລ້ວ');
+    });
+
+    function editUser(id) {
+      const u = state.users.find((x) => x.id === id);
+      if (!u) return;
+      if (getEl('editUserId')) getEl('editUserId').value = u.id;
+      if (getEl('uName')) getEl('uName').value = u.username;
+      if (getEl('uPass')) getEl('uPass').value = u.password;
+      if (getEl('uDisplay')) getEl('uDisplay').value = u.displayName;
+    }
+
+    function resetUserForm() {
+      ['editUserId', 'uName', 'uPass', 'uDisplay'].forEach((id) => { if (getEl(id)) getEl(id).value = ''; });
+    }
+
+    function delUser(id) {
+      showInlineConfirm('ລົບບັນຊີຜູ້ໃຊ້ນີ້?', async () => {
+        state.users = state.users.filter((x) => x.id !== id);
+        saveState();
+        renderAll();
+        toast('ລົບແລ້ວ');
+      });
+    }
+
+    function saveSheetUrl() {
+      state.sheetUrl = (getEl('sheetUrl')?.value || '').trim();
+      saveState();
+      updateHeader();
+      toast('ບັນທຶກ URL ແລ້ວ');
+      if (state.sheetUrl) pullSheet(true);
+    }
+
+    async function handleHeaderSync() {
+      if (state.sheetUrl) await pullSheet(true);
+      else toast('ພ້ອມໃຊ້ງານ (ໃນເຄື່ອງ)');
+    }
+
+    async function pullSheet(show) {
+      if (!state.sheetUrl) return;
+      try {
+        const r = await fetch(state.sheetUrl);
+        const d = await r.json();
+        if (d.ok) {
+          if (Array.isArray(d.transactions) && d.transactions.length) state.transactions = d.transactions.map(normalizeTransaction);
+          if (Array.isArray(d.users) && d.users.length) state.users = d.users;
+          if (Array.isArray(d.auditLogs) && d.auditLogs.length) state.auditLogs = d.auditLogs;
+          lastSyncedAt = new Date().toLocaleTimeString('lo-LA');
+          saveState();
+          renderAll();
+          if (show) toast('ດຶງຂໍ້ມູນສຳເລັດ');
+        }
+      } catch (e) {
+        if (show) toast('ດຶງຂໍ້ມູນບໍ່ສຳເລັດ');
+      }
+    }
+
+    async function pushSheet(show) {
+      if (!state.sheetUrl) return;
+      try {
+        const r = await fetch(state.sheetUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ transactions: state.transactions, users: state.users, auditLogs: state.auditLogs })
+        });
+        const d = await r.json();
+        if (d.ok) {
+          lastSyncedAt = new Date().toLocaleTimeString('lo-LA');
+          updateHeader();
+          if (show) toast('ສົ່ງຂໍ້ມູນສຳເລັດ');
+        }
+      } catch (e) {
+        if (show) toast('ສົ່ງຂໍ້ມູນບໍ່ສຳເລັດ');
+      }
+    }
+
+    function startAutoRefresh() {
+      clearInterval(autoRefreshTimer);
+      autoRefreshTimer = setInterval(() => { if (state.sheetUrl && me()) pullSheet(false); }, 20000);
+    }
+
+    function copyShareUrl() {
+      const base = window.location.href.split('?')[0];
+      copyTextSafe(state.sheetUrl ? `${base}?api=${encodeURIComponent(state.sheetUrl)}` : base, 'ຄັດລອກລິ້ງແລ້ວ');
+    }
+
+    function exportCSV() {
+      const h = ['Code', 'Date', 'Type', 'Status', 'Title', 'Category', 'Amount', 'Requester', 'Approver'];
+      const rows = state.transactions.map((t) =>
+        [t.code, t.date, t.type, t.status, t.title, t.category, t.amount, t.requester, t.approver || '']
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')
+      );
+      const csvText = '\ufeff' + [h.join(','), ...rows].join('\n');
+      try {
+        const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'household-ledger.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        toast('ດາວໂຫຼດ CSV ແລ້ວ');
+      } catch (e) {
+        copyTextSafe(csvText, 'ຄັດລອກ CSV ແລ້ວ');
+      }
+    }
+
+    function renderAll() {
+      updateHeader();
+      populateReq();
+      renderHome();
+      renderDocs();
+      renderSettings();
+    }
+
+    renderQuickLogin();
+    if (state.currentUserId) {
+      showApp();
+      startAutoRefresh();
+    }
   </script>
 </body>
 </html>
