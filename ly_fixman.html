@@ -43,6 +43,28 @@
       z-index: 50;
       pointer-events: auto;
     }
+    /* ປ້ອງກັນ Chrome ເດັ້ງໜ້າຕ່າງບັນທຶກລະຫັດຜ່ານ ແລະ ບັງຕົວເລກ PIN */
+    #loginPinInput.pin-masked {
+      -webkit-text-security: disc;
+      text-security: disc;
+    }
+    /* ແຖບແຈ້ງເຕືອນ Toast ໃຫ້ເປັນກ່ອງກະທັດຮັດບໍ່ຍືດເຕັມຈໍ */
+    #toastBox {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      width: auto;
+      max-width: 380px;
+      height: auto;
+      max-height: fit-content;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
     /* ຮູບແບບສຳລັບການສັ່ງພິມບິນ */
     @media print {
       body { background: #fff !important; padding-bottom: 0 !important; }
@@ -105,7 +127,7 @@
           <h2 id="loginShopTitle" class="text-[28px] font-bold text-[#0f172a] tracking-tight leading-tight">LY FIXMAN</h2>
         </div>
 
-        <form id="loginForm" onsubmit="handleLoginSubmit(event)" class="space-y-4">
+        <div id="loginForm" class="space-y-4">
           <div>
             <label for="loginAccountSelect" class="block text-[13px] font-semibold text-[#1e293b] mb-1.5">ເລືອກບັນຊີ</label>
             <div class="relative">
@@ -129,14 +151,14 @@
             </div>
             <div>
               <label for="staffNameInput" class="block text-[13px] font-semibold text-[#1e293b] mb-1.5">ຊື່ພະນັກງານ</label>
-              <input id="staffNameInput" type="text" placeholder="ລະບຸຊື່ພະນັກງານ" class="w-full px-4 py-3 rounded-xl border border-[#cbd5e1] bg-white text-[14px] text-[#0f172a] placeholder:text-[#94a3b8] focus:outline-none focus:border-[#164b37] focus:ring-2 focus:ring-[#164b37]/15" />
+              <input id="staffNameInput" type="text" autocomplete="off" data-lpignore="true" placeholder="ລະບຸຊື່ພະນັກງານ" class="w-full px-4 py-3 rounded-xl border border-[#cbd5e1] bg-white text-[14px] text-[#0f172a] placeholder:text-[#94a3b8] focus:outline-none focus:border-[#164b37] focus:ring-2 focus:ring-[#164b37]/15" />
             </div>
           </div>
 
           <div id="ownerPinFieldWrap">
             <label for="loginPinInput" class="block text-[13px] font-semibold text-[#1e293b] mb-1.5">ລະຫັດ PIN</label>
             <div class="relative">
-              <input id="loginPinInput" type="password" maxlength="8" placeholder="ໃສ່ລະຫັດ PIN" class="w-full px-4 py-3 pr-11 rounded-xl border border-[#cbd5e1] bg-white text-[14px] text-[#0f172a] placeholder:text-[#94a3b8] focus:outline-none focus:border-[#164b37] focus:ring-2 focus:ring-[#164b37]/15" />
+              <input id="loginPinInput" type="text" inputmode="numeric" maxlength="8" autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" onkeydown="if(event.key==='Enter'){event.preventDefault();handleLoginSubmit();}" placeholder="ໃສ່ລະຫັດ PIN" class="pin-masked w-full px-4 py-3 pr-11 rounded-xl border border-[#cbd5e1] bg-white text-[14px] text-[#0f172a] placeholder:text-[#94a3b8] focus:outline-none focus:border-[#164b37] focus:ring-2 focus:ring-[#164b37]/15" />
               <button type="button" onclick="toggleLoginPinVisibility()" title="ສະແດງ/ເຊື່ອງ PIN" class="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-[#1e293b] text-sm px-1 cursor-pointer">
                 <span id="pinEyeIcon">👁️</span>
               </button>
@@ -148,10 +170,10 @@
             </div>
           </div>
 
-          <button type="submit" class="w-full mt-2 py-3.5 rounded-2xl bg-[#164b37] hover:bg-[#113b2b] active:scale-[0.99] text-white text-[15px] font-bold shadow-sm transition cursor-pointer">
+          <button type="button" onclick="handleLoginSubmit()" class="w-full mt-2 py-3.5 rounded-2xl bg-[#164b37] hover:bg-[#113b2b] active:scale-[0.99] text-white text-[15px] font-bold shadow-sm transition cursor-pointer">
             ເຂົ້າສູ່ລະບົບ
           </button>
-        </form>
+        </div>
       </div>
     </section>
 
@@ -994,7 +1016,7 @@
   </div>
 
   <!-- ກ່ອງແຈ້ງເຕືອນ Toast -->
-  <div id="toastBox" class="no-print fixed top-16 right-4 z-50 space-y-2 pointer-events-none"></div>
+  <div id="toastBox" class="no-print"></div>
 
   <script>
     const DEFAULT_GSHEET_WEBAPP_URL = '';
@@ -1059,14 +1081,17 @@
     function showToast(msg, type) {
       const box = document.getElementById('toastBox');
       if (!box) return;
+      box.innerHTML = '';
       const el = document.createElement('div');
-      const tone = type === 'error'
-        ? 'bg-rose-700 text-white'
-        : (type === 'warn' ? 'bg-amber-600 text-white' : 'bg-slate-900 text-white');
-      el.className = `px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium ${tone}`;
+      const bgHex = type === 'error'
+        ? '#be123c'
+        : (type === 'warn' ? '#d97706' : '#0f172a');
+      el.style.cssText = `display:inline-flex;align-items:center;justify-content:center;padding:10px 18px;border-radius:12px;height:auto;min-height:unset;max-width:92vw;background:${bgHex};color:#ffffff;box-shadow:0 8px 24px rgba(0,0,0,0.18);font-size:13px;font-weight:600;line-height:1.4;text-align:center;`;
       el.textContent = msg;
       box.appendChild(el);
-      setTimeout(() => el.remove(), 2800);
+      setTimeout(() => {
+        if (el.parentNode) el.remove();
+      }, 2800);
     }
 
     function fmtMoney(n) {
@@ -1448,9 +1473,14 @@
       const inp = document.getElementById('loginPinInput');
       const icon = document.getElementById('pinEyeIcon');
       if (!inp) return;
-      const show = inp.type === 'password';
-      inp.type = show ? 'text' : 'password';
-      if (icon) icon.textContent = show ? '🙈' : '👁️';
+      const isMasked = inp.classList.contains('pin-masked');
+      if (isMasked) {
+        inp.classList.remove('pin-masked');
+        if (icon) icon.textContent = '🙈';
+      } else {
+        inp.classList.add('pin-masked');
+        if (icon) icon.textContent = '👁️';
+      }
     }
 
     function openForgotPinModal() {
@@ -1494,7 +1524,7 @@
     function loginAsOwner() {
       const inputPin = (document.getElementById('loginPinInput').value || '').trim();
       if (inputPin !== String(state.pin || '1234')) {
-        showToast('ລະຫັດ PIN ບໍ່ຖືກຕ້ອງ', 'error');
+        showToast('ລະຫັດ PIN ເຈົ້າຂອງຮ້ານບໍ່ຖືກຕ້ອງ', 'error');
         return;
       }
       state.session = { loggedIn: true, role: 'owner', staffName: '', loginAt: formatNowTime() };
